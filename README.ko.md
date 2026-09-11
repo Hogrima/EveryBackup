@@ -11,7 +11,7 @@ Electron 기반 Windows 로컬 파일 백업 앱입니다. 실제 파일 백업�
 Windows PowerShell에서 실행하세요. Git과 Node.js 24 이상이 필요합니다.
 
 ```powershell
-git clone https://github.com/Hogrima/EveryBackup.git; Set-Location EveryBackup; npm.cmd ci; npm.cmd run dist:win; Start-Process '.\release\EveryBackup-Setup-1.0.1-x64.exe'
+$repo = Join-Path $env:USERPROFILE 'EveryBackup'; if (Test-Path -LiteralPath (Join-Path $repo '.git')) { git -C $repo pull --ff-only } else { git clone https://github.com/Hogrima/EveryBackup.git $repo }; if ($LASTEXITCODE -ne 0) { throw 'Git clone/pull 실패: 저장소 권한을 확인하세요.' }; Set-Location -LiteralPath $repo; npm.cmd ci; if ($LASTEXITCODE -ne 0) { throw 'npm ci 실패' }; npm.cmd run dist:win; if ($LASTEXITCODE -ne 0) { throw '빌드 실패' }; Start-Process -FilePath (Join-Path $repo 'release\EveryBackup-Setup-1.0.1-x64.exe')
 ```
 
 이 명령은 저장소를 내려받고 의존성을 설치한 다음 x64 NSIS 설치 프로그램을 생성해 실행합니다. 첫 실행은 Electron 빌드 파일을 내려받기 때문에 시간이 걸릴 수 있습니다. 설치 후에는 Node.js가 없어도 앱을 실행할 수 있습니다.
@@ -21,7 +21,7 @@ git clone https://github.com/Hogrima/EveryBackup.git; Set-Location EveryBackup; 
 저장소를 이미 내려받았다면 프로젝트 폴더에서 다음만 실행하면 됩니다.
 
 ```powershell
-npm.cmd ci; npm.cmd run dist:win; Start-Process '.\release\EveryBackup-Setup-1.0.1-x64.exe'
+$repo = Join-Path $env:USERPROFILE 'EveryBackup'; Set-Location -LiteralPath $repo; npm.cmd ci; if ($LASTEXITCODE -ne 0) { throw 'npm ci 실패' }; npm.cmd run dist:win; if ($LASTEXITCODE -ne 0) { throw '빌드 실패' }; Start-Process -FilePath (Join-Path $repo 'release\EveryBackup-Setup-1.0.1-x64.exe')
 ```
 
 ### 개발 모드로 바로 실행
@@ -29,7 +29,7 @@ npm.cmd ci; npm.cmd run dist:win; Start-Process '.\release\EveryBackup-Setup-1.0
 설치 프로그램을 만들지 않고 확인하려면 다음 한 줄을 사용하세요.
 
 ```powershell
-git clone https://github.com/Hogrima/EveryBackup.git; Set-Location EveryBackup; npm.cmd ci; npm.cmd run dev
+$repo = Join-Path $env:USERPROFILE 'EveryBackup'; if (Test-Path -LiteralPath (Join-Path $repo '.git')) { git -C $repo pull --ff-only } else { git clone https://github.com/Hogrima/EveryBackup.git $repo }; if ($LASTEXITCODE -ne 0) { throw 'Git clone/pull 실패: 저장소 권한을 확인하세요.' }; Set-Location -LiteralPath $repo; npm.cmd ci; if ($LASTEXITCODE -ne 0) { throw 'npm ci 실패' }; npm.cmd run dev
 ```
 
 > 현재 저장소는 소스 중심으로 관리하며 `release/`, `out/`, `node_modules/`, 테스트 데이터와 `백업/` 폴더는 커밋하지 않습니다. 설치 프로그램은 `npm.cmd run dist:win`으로 로컬에서 생성합니다.

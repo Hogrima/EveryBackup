@@ -11,7 +11,7 @@ EveryBackup is an Electron-based Windows application for local file backups. The
 Run this in Windows PowerShell. Git and Node.js 24 or later are required.
 
 ```powershell
-git clone https://github.com/Hogrima/EveryBackup.git; Set-Location EveryBackup; npm.cmd ci; npm.cmd run dist:win; Start-Process '.\release\EveryBackup-Setup-1.0.1-x64.exe'
+$repo = Join-Path $env:USERPROFILE 'EveryBackup'; if (Test-Path -LiteralPath (Join-Path $repo '.git')) { git -C $repo pull --ff-only } else { git clone https://github.com/Hogrima/EveryBackup.git $repo }; if ($LASTEXITCODE -ne 0) { throw 'Git clone/pull failed. Check repository access.' }; Set-Location -LiteralPath $repo; npm.cmd ci; if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }; npm.cmd run dist:win; if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }; Start-Process -FilePath (Join-Path $repo 'release\EveryBackup-Setup-1.0.1-x64.exe')
 ```
 
 This command clones the repository, installs dependencies, builds the x64 NSIS installer, and launches it. The first run may take a few minutes because Electron build files must be downloaded. After installation, Node.js is not required to run the app.
@@ -21,7 +21,7 @@ The GitHub repository is currently private, so the account running this command 
 If the repository is already cloned, run this from the project directory:
 
 ```powershell
-npm.cmd ci; npm.cmd run dist:win; Start-Process '.\release\EveryBackup-Setup-1.0.1-x64.exe'
+$repo = Join-Path $env:USERPROFILE 'EveryBackup'; Set-Location -LiteralPath $repo; npm.cmd ci; if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }; npm.cmd run dist:win; if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }; Start-Process -FilePath (Join-Path $repo 'release\EveryBackup-Setup-1.0.1-x64.exe')
 ```
 
 ### Run directly in development mode
@@ -29,7 +29,7 @@ npm.cmd ci; npm.cmd run dist:win; Start-Process '.\release\EveryBackup-Setup-1.0
 To inspect the app without creating an installer, use this one-liner:
 
 ```powershell
-git clone https://github.com/Hogrima/EveryBackup.git; Set-Location EveryBackup; npm.cmd ci; npm.cmd run dev
+$repo = Join-Path $env:USERPROFILE 'EveryBackup'; if (Test-Path -LiteralPath (Join-Path $repo '.git')) { git -C $repo pull --ff-only } else { git clone https://github.com/Hogrima/EveryBackup.git $repo }; if ($LASTEXITCODE -ne 0) { throw 'Git clone/pull failed. Check repository access.' }; Set-Location -LiteralPath $repo; npm.cmd ci; if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }; npm.cmd run dev
 ```
 
 > The repository is source-focused. `release/`, `out/`, `node_modules/`, test data, and the `백업/` backup folder are intentionally not committed. The installer is generated locally with `npm.cmd run dist:win`.
