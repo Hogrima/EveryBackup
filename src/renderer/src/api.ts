@@ -1,4 +1,4 @@
-import type { DesktopAPI } from '../../shared/api'
+import type { DesktopAPI, RestoreRunsPage } from '../../shared/api'
 import {
   defaultSettings,
   taskSchema,
@@ -29,6 +29,12 @@ export function newTask(type: BackupType = 'incremental'): BackupTask {
 }
 
 export const isPreview = !window.everybackup
+const emptyRestoreRunsPage = (page: number, pageSize: number): RestoreRunsPage => ({
+  items: [],
+  total: 0,
+  page,
+  pageSize
+})
 let preview: AppState = {
   version: 1,
   tasks: [
@@ -64,7 +70,7 @@ const unsupported = async (): Promise<never> => {
   )
 }
 export const api: DesktopAPI = window.everybackup ?? {
-  getAppInfo: async () => ({ version: '1.0.0-preview', packaged: false, electron: '' }),
+  getAppInfo: async () => ({ version: '1.0.1-preview', packaged: false, electron: '' }),
   setPinned: unsupported,
   previewRetention: unsupported,
   executeRetention: unsupported,
@@ -81,6 +87,7 @@ export const api: DesktopAPI = window.everybackup ?? {
   runTask: unsupported,
   cancelRun: unsupported,
   choosePath: unsupported,
+  listRestoreRuns: async ({ page, pageSize }) => emptyRestoreRunsPage(page, pageSize),
   previewRestore: unsupported,
   executeRestore: unsupported,
   saveSettings: async (settings) => {

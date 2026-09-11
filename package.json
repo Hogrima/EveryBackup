@@ -1,6 +1,6 @@
 {
   "name": "everybackup",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "에브리백업 — Windows 로컬 파일 백업",
   "author": "EveryBackup",

@@ -37,13 +37,19 @@ export async function createArchive(
   directory: string,
   format: 'zip' | '7z',
   level: number,
-  signal: AbortSignal
+  signal: AbortSignal,
+  archiveName = `payload.${format}`
 ): Promise<void> {
   if (!path.isAbsolute(executable) || path.basename(executable).toLowerCase() !== '7z.exe') {
     throw new Error('설정에서 설치된 7-Zip의 7z.exe 절대 경로를 지정하세요.')
   }
   if (!(await stat(executable)).isFile()) throw new Error('7z.exe를 찾을 수 없습니다.')
-  const archive = `payload.${format}`
+  if (
+    path.basename(archiveName) !== archiveName ||
+    !archiveName.toLowerCase().endsWith(`.${format}`)
+  )
+    throw new Error('압축 파일명이 올바르지 않습니다.')
+  const archive = archiveName
   await run(
     executable,
     ['a', `-t${format}`, `-mx=${level}`, '-y', '-bb0', archive, 'data', 'manifest.json'],

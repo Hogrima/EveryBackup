@@ -1,12 +1,14 @@
-# Windows 배포 — 로컬 1.0
+# Windows 배포 — 로컬 1.0.1
 
-- 설치 파일: `release/EveryBackup-Setup-1.0.0-x64.exe`
+- 설치 파일: `release/EveryBackup-Setup-1.0.1-x64.exe`
 - 설치 없이 실행: `release/win-unpacked/EveryBackup.exe` (폴더 전체 필요)
 - 제품 이름: 에브리백업; appId: kr.everybackup.desktop
 - 한국어/영어 NSIS x64 설치 마법사, 설치 경로 선택, 시작 메뉴·바탕화면 바로가기, 제거 항목
 - 기본 사용자 설치. Windows 서비스는 설치하지 않음
 - 사용자 데이터/백업 자동 삭제 안 함 (`deleteAppDataOnUninstall: false`)
 - 코드 서명 및 자동 업데이트 미지원
+- 지정 간격 예약은 시작·종료 시각과 분 간격을 함께 저장한다.
+- ZIP/7z 백업은 작업명·백업 시각·유형이 포함된 파일명을 사용한다.
 
 ## 빌드와 실행 검사
 

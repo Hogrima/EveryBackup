@@ -1,4 +1,11 @@
-import type { AppState, BackupTask, Progress, Settings } from './schema'
+import type {
+  AppState,
+  BackupTask,
+  BackupType,
+  Progress,
+  RestoreRunsQuery,
+  Settings
+} from './schema'
 
 export interface RestorePreview {
   runId: string
@@ -17,6 +24,23 @@ export interface RestoreOutcome {
   message: string
 }
 
+export interface RestoreRunSummary {
+  id: string
+  taskName: string
+  effectiveType: Exclude<BackupType, 'dummy'>
+  startedAt: string
+  files: number
+  bytes: number
+  manifestPath: string
+}
+
+export interface RestoreRunsPage {
+  items: RestoreRunSummary[]
+  total: number
+  page: number
+  pageSize: number
+}
+
 export interface DesktopAPI {
   getAppInfo(): Promise<{ version: string; packaged: boolean; electron: string }>
   setPinned(runId: string, pinned: boolean): Promise<AppState>
@@ -33,6 +57,7 @@ export interface DesktopAPI {
   choosePath(
     kind: 'source' | 'sourceFile' | 'destination' | 'executable' | 'eventExecutable' | 'restore'
   ): Promise<string | null>
+  listRestoreRuns(query: RestoreRunsQuery): Promise<RestoreRunsPage>
   previewRestore(runId: string): Promise<RestorePreview>
   executeRestore(runId: string, targetDirectory: string): Promise<RestoreOutcome>
   onState(callback: (state: AppState) => void): () => void

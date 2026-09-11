@@ -114,7 +114,7 @@ async function main() {
     )
     application = await js('window.everybackup.getAppInfo()')
     assert.equal(application.packaged, packaged)
-    assert.equal(application.version, '1.0.0')
+    assert.equal(application.version, '1.0.1')
     assert.equal(await js('typeof window.require'), 'undefined')
     checks.push('version, actual packaged status, sandbox preload IPC')
     const state = () => js('window.everybackup.getState()')

@@ -22,6 +22,7 @@ import {
 } from './filesystem'
 import { createArchive } from './archive'
 import { executeEvent } from './events'
+import { formatBackupArchiveName } from '../domain/backup-name'
 
 export interface BackupInput {
   task: BackupTask
@@ -148,6 +149,10 @@ async function executeFiles(
     ownedRoot,
     `${run.startedAt.replace(/[:.]/g, '-')}_${plan.type}_${run.id}`
   )
+  const archiveName =
+    task.compression.format === 'none'
+      ? undefined
+      : formatBackupArchiveName(task.name, run.startedAt, plan.type, task.compression.format)
   await mkdir(staging) // Exclusive new UUID directory. Existing staging is never reused.
   const data = path.join(staging, 'data')
   await mkdir(data)
@@ -203,7 +208,8 @@ async function executeFiles(
       directories,
       copied: plan.copy.map((file) => file.key),
       deleted: plan.deleted,
-      format: task.compression.format
+      format: task.compression.format,
+      ...(archiveName ? { archiveName } : {})
     }
     await writeDurableJson(path.join(staging, 'manifest.json'), manifest)
     if (task.compression.format !== 'none') {
@@ -219,12 +225,10 @@ async function executeFiles(
         staging,
         task.compression.format,
         task.compression.level,
-        signal
+        signal,
+        archiveName
       )
-      const archiveHandle = await open(
-        path.join(staging, `payload.${task.compression.format}`),
-        'r+'
-      )
+      const archiveHandle = await open(path.join(staging, archiveName!), 'r+')
       try {
         await archiveHandle.sync()
       } finally {

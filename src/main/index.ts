@@ -18,6 +18,7 @@ import {
   taskSchema,
   settingsSchema,
   manifestSchema,
+  restoreRunsQuerySchema,
   type BackupRun,
   type Manifest
 } from '../shared/schema'
@@ -270,6 +271,11 @@ else {
           ...(kind === 'executable' ? { filters: [{ name: '7-Zip', extensions: ['exe'] }] } : {})
         })
         return result.canceled ? null : result.filePaths[0]
+      })
+
+      handle('restore:list', (value) => {
+        const query = restoreRunsQuerySchema.parse(value)
+        return store.listRestoreRuns(query)
       })
 
       handle('restore:preview', async (runIdValue) => {

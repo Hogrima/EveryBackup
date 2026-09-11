@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { AppState, BackupTask, BackupType, Progress, Settings } from '../../shared/schema'
 import { api, isPreview, newTask } from './api'
 import {
@@ -49,6 +49,7 @@ export function App() {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
   const [message, setMessage] = useState('')
+  const [helpOpen, setHelpOpen] = useState(false)
   useEffect(() => {
     const offState = api.onState(setState)
     const offProgress = api.onProgress(setProgress)
@@ -278,7 +279,7 @@ export function App() {
             기능 안내
           </button>
           <div className="version">
-            v1.0.0 <span>RELEASE</span>
+            v1.0.1 <span>RELEASE</span>
           </div>
         </div>
       </aside>
@@ -288,12 +289,23 @@ export function App() {
             내 백업 공간 <span>/</span>
             <strong>{title}</strong>
           </div>
-          <div className="engine-status">
-            <i className={busy ? 'working' : ''} />
-            {isPreview ? '화면 미리보기' : busy ? '작업 실행 중' : '백업 엔진 대기 중'}
-            <span className="topbar-divider" />
-            <Icon name="drive" size={17} />
-            <span>이 PC</span>
+          <div className="topbar-actions">
+            <div className="engine-status">
+              <i className={busy ? 'working' : ''} />
+              {isPreview ? '화면 미리보기' : busy ? '작업 실행 중' : '백업 엔진 대기 중'}
+              <span className="topbar-divider" />
+              <Icon name="drive" size={17} />
+              <span>이 PC</span>
+            </div>
+            <button
+              type="button"
+              className="help-button"
+              title="도움말 및 사용법"
+              aria-label="도움말 및 사용법"
+              onClick={() => setHelpOpen(true)}
+            >
+              ?
+            </button>
           </div>
         </header>
         <main>
@@ -666,6 +678,7 @@ export function App() {
           {page === 'roadmap' && <Roadmap />}
         </main>
       </div>
+      {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
       {editor && (
         <TaskEditor
           initial={editor}
@@ -674,6 +687,56 @@ export function App() {
         />
       )}
     </div>
+  )
+}
+
+function HelpDialog({ onClose }: { onClose: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    dialogRef.current?.showModal()
+  }, [])
+  return (
+    <dialog ref={dialogRef} className="help-dialog" onCancel={onClose} aria-labelledby="help-title">
+      <header className="help-dialog-header">
+        <div>
+          <span className="eyebrow">HELP &amp; HOW TO USE</span>
+          <h2 id="help-title">도움말 / 사용법</h2>
+        </div>
+        <button type="button" className="icon-button" aria-label="도움말 닫기" onClick={onClose}>
+          <Icon name="close" />
+        </button>
+      </header>
+      <div className="help-dialog-body">
+        <section>
+          <h3>빠른 시작</h3>
+          <ol>
+            <li>백업 작업에서 원본 파일·폴더와 독립된 저장 위치를 지정합니다.</li>
+            <li>Full, Incremental, Differential 중 백업 방식을 선택합니다.</li>
+            <li>스케줄을 설정하고 작업을 활성화한 뒤 저장합니다.</li>
+            <li>복원에서는 성공한 백업 시점을 검색해 새 폴더로 복원합니다.</li>
+          </ol>
+        </section>
+        <section>
+          <h3>알아두기</h3>
+          <ul>
+            <li>예약 백업은 앱 또는 트레이가 실행 중일 때 동작합니다.</li>
+            <li>ZIP·7z 압축에는 별도 설치된 7-Zip의 7z.exe가 필요합니다.</li>
+            <li>격리는 파일을 보존하는 기능이며 디스크에서 영구 삭제하지 않습니다.</li>
+          </ul>
+        </section>
+        <div className="help-dialog-meta">
+          <span>
+            제작자: <strong>Hogrima</strong>
+          </span>
+          <span>EveryBackup 1.0.1</span>
+        </div>
+      </div>
+      <footer className="help-dialog-footer">
+        <button type="button" className="button primary" onClick={onClose}>
+          확인
+        </button>
+      </footer>
+    </dialog>
   )
 }
 

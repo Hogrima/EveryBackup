@@ -81,3 +81,65 @@ test('기존 state.json 파일이 있을 때 SQLite로 1회 안전 마이그레�
     await f.cleanup()
   }
 })
+
+test('복원 목록은 성공한 지점만 검색하고 페이지 단위로 반환한다', async () => {
+  const f = await fixture()
+  try {
+    const store = new StateStore(f.root)
+    await store.init()
+
+    const runs = Array.from({ length: 25 }, (_, index) => ({
+      ...run(f.owner),
+      taskName: index % 2 === 0 ? '문서 백업' : '사진 백업',
+      status: 'succeeded' as const,
+      effectiveType: 'incremental' as const,
+      startedAt: new Date(Date.UTC(2024, 0, 1, 12, index, 0)).toISOString(),
+      files: index + 1,
+      bytes: (index + 1) * 100,
+      manifestPath: `C:\\backups\\run-${index}\\manifest.json`
+    }))
+    const failed = {
+      ...runs[0],
+      id: crypto.randomUUID(),
+      status: 'failed' as const
+    }
+    const dummy = {
+      ...runs[1],
+      id: crypto.randomUUID(),
+      effectiveType: 'dummy' as const,
+      requestedType: 'dummy' as const
+    }
+
+    await store.update((state) => {
+      state.tasks.push(f.owner)
+      state.runs.push(...runs, failed, dummy)
+    })
+
+    const firstPage = store.listRestoreRuns({
+      page: 1,
+      pageSize: 20,
+      query: '문서',
+      from: null,
+      to: null
+    })
+    assert.equal(firstPage.total, 13)
+    assert.equal(firstPage.items.length, 13)
+    assert.equal(firstPage.items[0].taskName, '문서 백업')
+
+    const secondPage = store.listRestoreRuns({
+      page: 2,
+      pageSize: 10,
+      query: '',
+      from: '2024-01-01T12:05:00.000Z',
+      to: '2024-01-01T12:24:59.999Z'
+    })
+    assert.equal(secondPage.total, 20)
+    assert.equal(secondPage.items.length, 10)
+    assert.equal(secondPage.items[0].startedAt, '2024-01-01T12:14:00.000Z')
+    assert.equal(secondPage.items[9].startedAt, '2024-01-01T12:05:00.000Z')
+
+    store.close()
+  } finally {
+    await f.cleanup()
+  }
+})

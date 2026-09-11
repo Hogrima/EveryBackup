@@ -9,6 +9,8 @@ import {
   type BackupTask,
   type Settings
 } from '../shared/schema'
+import type { RestoreRunsPage, RestoreRunSummary } from '../shared/api'
+import type { RestoreRunsQuery } from '../shared/schema'
 import { openDatabase, closeDatabase } from './database'
 import { migrateJsonStateToSqlite } from './migration'
 
@@ -208,6 +210,72 @@ export class StateRepository {
            updated_at = excluded.updated_at`
       )
       .run(filePath, size, mtimeMs, sha256, new Date().toISOString())
+  }
+
+  listRestoreRuns(query: RestoreRunsQuery): RestoreRunsPage {
+    const clauses = [
+      "status = 'succeeded'",
+      "json_extract(json, '$.effectiveType') <> 'dummy'",
+      "json_extract(json, '$.manifestPath') IS NOT NULL",
+      "json_extract(json, '$.manifestPath') <> ''"
+    ]
+    const params: (string | number)[] = []
+
+    if (query.from) {
+      clauses.push('started_at >= ?')
+      params.push(query.from)
+    }
+    if (query.to) {
+      clauses.push('started_at <= ?')
+      params.push(query.to)
+    }
+    if (query.query) {
+      const search = query.query.toLowerCase()
+      clauses.push(`
+        (instr(lower(COALESCE(json_extract(json, '$.taskName'), '')), ?) > 0
+         OR instr(lower(COALESCE(json_extract(json, '$.effectiveType'), '')), ?) > 0
+         OR instr(lower(started_at), ?) > 0)
+      `)
+      params.push(search, search, search)
+    }
+
+    const where = clauses.join(' AND ')
+    const countRow = this.db
+      .prepare(`SELECT COUNT(*) AS total FROM runs WHERE ${where}`)
+      .get(...params) as { total: number }
+    const offset = (query.page - 1) * query.pageSize
+    const rows = this.db
+      .prepare(
+        `SELECT json FROM runs
+         WHERE ${where}
+         ORDER BY started_at DESC, id DESC
+         LIMIT ? OFFSET ?`
+      )
+      .all(...params, query.pageSize, offset) as { json: string }[]
+
+    const items: RestoreRunSummary[] = []
+    for (const row of rows) {
+      const run = runSchema.parse(JSON.parse(row.json))
+      if (run.effectiveType === 'dummy' || !run.manifestPath || run.status !== 'succeeded') {
+        continue
+      }
+      items.push({
+        id: run.id,
+        taskName: run.taskName,
+        effectiveType: run.effectiveType,
+        startedAt: run.startedAt,
+        files: run.files,
+        bytes: run.bytes,
+        manifestPath: run.manifestPath
+      })
+    }
+
+    return {
+      items,
+      total: Number(countRow.total),
+      page: query.page,
+      pageSize: query.pageSize
+    }
   }
 
   close(): void {

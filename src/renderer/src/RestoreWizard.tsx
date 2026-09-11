@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import type { AppState, BackupRun } from '../../shared/schema'
-import type { RestoreOutcome, RestorePreview } from '../../shared/api'
+import { useEffect, useState } from 'react'
+import type { AppState } from '../../shared/schema'
+import type { RestoreOutcome, RestorePreview, RestoreRunsPage } from '../../shared/api'
 import { api, isPreview } from './api'
 import { bytes, date, Empty, Icon, TypeBadge } from './components'
 
@@ -10,6 +10,8 @@ interface RestoreWizardProps {
   onError: (msg: string) => void
 }
 
+const RESTORE_PAGE_SIZE = 20
+
 export function RestoreWizard({ state, busy, onError }: RestoreWizardProps) {
   const [selectedRunId, setSelectedRunId] = useState<string>('')
   const [preview, setPreview] = useState<RestorePreview | null>(null)
@@ -17,10 +19,81 @@ export function RestoreWizard({ state, busy, onError }: RestoreWizardProps) {
   const [targetDir, setTargetDir] = useState('')
   const [restoring, setRestoring] = useState(false)
   const [outcome, setOutcome] = useState<RestoreOutcome | null>(null)
+  const [query, setQuery] = useState('')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
+  const [page, setPage] = useState(1)
+  const [restorePage, setRestorePage] = useState<RestoreRunsPage | null>(null)
+  const [loadingRuns, setLoadingRuns] = useState(true)
 
-  const successfulRuns = state.runs
-    .filter((r) => r.status === 'succeeded' && r.effectiveType !== 'dummy' && r.manifestPath)
-    .reverse()
+  const latestRun = state.runs[state.runs.length - 1]
+  const totalRuns = restorePage?.total ?? 0
+  const totalPages = Math.max(1, Math.ceil(totalRuns / RESTORE_PAGE_SIZE))
+  const visibleRuns = restorePage?.items ?? []
+  const dateRangeInvalid = Boolean(fromDate && toDate && fromDate > toDate)
+
+  useEffect(() => {
+    setPage(1)
+  }, [query, fromDate, toDate])
+
+  useEffect(() => {
+    let cancelled = false
+    const loadRuns = async () => {
+      if (dateRangeInvalid) {
+        setRestorePage({ items: [], total: 0, page: 1, pageSize: RESTORE_PAGE_SIZE })
+        setLoadingRuns(false)
+        return
+      }
+
+      setLoadingRuns(true)
+      setRestorePage(null)
+      try {
+        const result = await api.listRestoreRuns({
+          page,
+          pageSize: RESTORE_PAGE_SIZE,
+          query: query.trim(),
+          from: fromDate ? new Date(`${fromDate}T00:00:00`).toISOString() : null,
+          to: toDate ? new Date(`${toDate}T23:59:59.999`).toISOString() : null
+        })
+        if (!cancelled) setRestorePage(result)
+      } catch (err) {
+        if (!cancelled) {
+          onError(`복원 기록 조회 실패: ${String(err)}`)
+          setRestorePage({ items: [], total: 0, page, pageSize: RESTORE_PAGE_SIZE })
+        }
+      } finally {
+        if (!cancelled) setLoadingRuns(false)
+      }
+    }
+    void loadRuns()
+    return () => {
+      cancelled = true
+    }
+  }, [
+    query,
+    fromDate,
+    toDate,
+    page,
+    dateRangeInvalid,
+    state.runs.length,
+    latestRun?.id,
+    latestRun?.status
+  ])
+
+  useEffect(() => {
+    if (restorePage && page > totalPages) setPage(totalPages)
+  }, [page, restorePage, totalPages])
+  useEffect(() => {
+    if (
+      selectedRunId &&
+      restorePage &&
+      !restorePage.items.some((run) => run.id === selectedRunId)
+    ) {
+      setSelectedRunId('')
+      setPreview(null)
+      setOutcome(null)
+    }
+  }, [restorePage, selectedRunId])
 
   async function handleSelectRun(runId: string) {
     setSelectedRunId(runId)
@@ -89,9 +162,9 @@ export function RestoreWizard({ state, busy, onError }: RestoreWizardProps) {
           안전한 새 폴더로 원형 복원합니다.
         </p>
 
-        {successfulRuns.length === 0 ? (
-          <Empty icon="history" title="복원 가능한 백업 기록이 없습니다">
-            먼저 백업 작업을 실행하여 성공한 복원 지점을 생성해 주세요.
+        {loadingRuns && !restorePage ? (
+          <Empty icon="history" title="복원 기록 불러오는 중">
+            복원 가능한 백업 기록을 불러오는 중입니다.
           </Empty>
         ) : (
           <div className="restore-steps">
@@ -100,47 +173,120 @@ export function RestoreWizard({ state, busy, onError }: RestoreWizardProps) {
               <label className="step-label">
                 <strong>1단계: 복원할 백업 시점 선택</strong>
               </label>
-              <div className="table-scroll max-height-300">
-                <table className="task-table selectable">
-                  <thead>
-                    <tr>
-                      <th>선택</th>
-                      <th>작업 이름</th>
-                      <th>타입</th>
-                      <th>백업 일시</th>
-                      <th>파일 / 크기</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {successfulRuns.map((run) => (
-                      <tr
-                        key={run.id}
-                        className={selectedRunId === run.id ? 'selected-row' : ''}
-                        onClick={() => handleSelectRun(run.id)}
-                      >
-                        <td>
-                          <input
-                            type="radio"
-                            name="selectedRun"
-                            checked={selectedRunId === run.id}
-                            onChange={() => handleSelectRun(run.id)}
-                          />
-                        </td>
-                        <td>
-                          <strong>{run.taskName}</strong>
-                        </td>
-                        <td>
-                          <TypeBadge type={run.effectiveType} />
-                        </td>
-                        <td>{date(run.startedAt)}</td>
-                        <td>
-                          {run.files}개 ({bytes(run.bytes)})
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="restore-toolbar">
+                <div className="search restore-search">
+                  <Icon name="search" size={17} />
+                  <input
+                    aria-label="복원 시점 검색"
+                    placeholder="작업명·유형·날짜 검색"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                </div>
+                <div className="restore-date-filters">
+                  <label>
+                    시작일
+                    <input
+                      aria-label="복원 시점 검색 시작일"
+                      type="date"
+                      value={fromDate}
+                      onChange={(event) => setFromDate(event.target.value)}
+                    />
+                  </label>
+                  <span>~</span>
+                  <label>
+                    종료일
+                    <input
+                      aria-label="복원 시점 검색 종료일"
+                      type="date"
+                      value={toDate}
+                      onChange={(event) => setToDate(event.target.value)}
+                    />
+                  </label>
+                </div>
               </div>
+              <div className="restore-list-meta">
+                <span>검색 결과 {totalRuns}개</span>
+                {totalRuns > 0 && (
+                  <span>
+                    {page} / {totalPages}페이지 · 한 페이지 {RESTORE_PAGE_SIZE}개
+                  </span>
+                )}
+              </div>
+              {dateRangeInvalid ? (
+                <Empty icon="search" title="검색 기간이 올바르지 않습니다">
+                  시작일은 종료일보다 빠를 수 없습니다.
+                </Empty>
+              ) : totalRuns ? (
+                <>
+                  <div className="table-scroll max-height-300">
+                    <table className="task-table selectable">
+                      <thead>
+                        <tr>
+                          <th>선택</th>
+                          <th>작업 이름</th>
+                          <th>타입</th>
+                          <th>백업 일시</th>
+                          <th>파일 / 크기</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visibleRuns.map((run) => (
+                          <tr
+                            key={run.id}
+                            className={selectedRunId === run.id ? 'selected-row' : ''}
+                            onClick={() => handleSelectRun(run.id)}
+                          >
+                            <td>
+                              <input
+                                type="radio"
+                                name="selectedRun"
+                                checked={selectedRunId === run.id}
+                                onChange={() => handleSelectRun(run.id)}
+                              />
+                            </td>
+                            <td>
+                              <strong>{run.taskName}</strong>
+                            </td>
+                            <td>
+                              <TypeBadge type={run.effectiveType} />
+                            </td>
+                            <td>{date(run.startedAt)}</td>
+                            <td>
+                              {run.files}개 ({bytes(run.bytes)})
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="restore-pagination">
+                    <button
+                      type="button"
+                      className="button small"
+                      disabled={page <= 1}
+                      onClick={() => setPage((current) => Math.max(1, current - 1))}
+                    >
+                      이전
+                    </button>
+                    <span>
+                      {page} / {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      className="button small"
+                      disabled={page >= totalPages}
+                      onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                    >
+                      다음
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <Empty icon="search" title="검색 결과가 없습니다">
+                  작업명이나 복원 날짜 범위를 바꾸어 다시 검색해 보세요.
+                </Empty>
+              )}
             </div>
 
             {/* Step 2: 체인 미리보기 */}

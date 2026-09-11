@@ -7,7 +7,13 @@ export const scheduleSchema = z
   .discriminatedUnion('kind', [
     z.object({ kind: z.literal('manual') }),
     z.object({ kind: z.literal('once'), at: z.iso.datetime({ offset: true }) }),
-    z.object({ kind: z.literal('interval'), minutes: z.number().int().min(1).max(525600) }),
+    z.object({
+      kind: z.literal('interval'),
+      minutes: z.number().int().min(1).max(525600),
+      // Defaults keep interval schedules saved by 1.0 compatible with the new time window.
+      startTime: clockTime.default('00:00'),
+      endTime: clockTime.default('23:59')
+    }),
     z.object({ kind: z.literal('daily'), time: clockTime }),
     z.object({
       kind: z.literal('weekly'),
@@ -23,6 +29,19 @@ export const scheduleSchema = z
     })
   ])
   .superRefine((schedule, ctx) => {
+    if (schedule.kind === 'interval') {
+      const toMinutes = (value: string) => {
+        const [hours, minutes] = value.split(':').map(Number)
+        return hours * 60 + minutes
+      }
+      if (toMinutes(schedule.startTime) >= toMinutes(schedule.endTime)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['endTime'],
+          message: '간격 실행 시간대의 종료 시각은 시작 시각보다 늦어야 합니다.'
+        })
+      }
+    }
     if (schedule.kind === 'yearly') {
       const valid = new Date(2000, schedule.month - 1, schedule.day)
       if (valid.getMonth() + 1 !== schedule.month)
@@ -147,6 +166,24 @@ export const stateSchema = z.object({
   nextRuns: z.record(z.string(), z.string().nullable())
 })
 export type AppState = z.infer<typeof stateSchema>
+export const restoreRunsQuerySchema = z
+  .object({
+    page: z.number().int().min(1).max(100000),
+    pageSize: z.number().int().min(1).max(100),
+    query: z.string().trim().max(200),
+    from: z.iso.datetime({ offset: true }).nullable(),
+    to: z.iso.datetime({ offset: true }).nullable()
+  })
+  .superRefine((value, ctx) => {
+    if (value.from && value.to && value.from > value.to) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['to'],
+        message: '복원 시점 검색 종료일은 시작일보다 빠를 수 없습니다.'
+      })
+    }
+  })
+export type RestoreRunsQuery = z.infer<typeof restoreRunsQuerySchema>
 export const fileEntrySchema = z.object({
   key: z.string(),
   source: z.string(),
@@ -171,7 +208,15 @@ export const manifestSchema = z.object({
   directories: z.array(directoryEntrySchema).optional(),
   copied: z.array(z.string()),
   deleted: z.array(z.string()),
-  format: z.enum(['none', 'zip', '7z'])
+  format: z.enum(['none', 'zip', '7z']),
+  // Optional so manifests written before 1.0.1 continue to restore from payload.*.
+  archiveName: z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^[^\\/:*?"<>|\u0000-\u001F]+$/)
+    .refine((value) => value !== '.' && value !== '..')
+    .optional()
 })
 export type Manifest = z.infer<typeof manifestSchema>
 export interface Progress {

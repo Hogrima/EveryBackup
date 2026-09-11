@@ -230,6 +230,27 @@ button:active:not(:disabled) {
 .engine-status .working {
   background: #e0a342;
 }
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.help-button {
+  width: 29px;
+  height: 29px;
+  border: 1px solid #d7e1d4;
+  border-radius: 50%;
+  background: #f7faf6;
+  color: #64835d;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1;
+}
+.help-button:hover {
+  border-color: #9dbb91;
+  background: #edf5e9;
+  color: #456b3f;
+}
 .topbar-divider {
   height: 15px;
   width: 1px;
@@ -468,8 +489,60 @@ h2 {
   padding: 7px 9px;
   color: #7b877e;
 }
+.restore-toolbar {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 17px 0 10px;
+}
+.restore-search {
+  flex: 1 1 230px;
+  width: auto;
+  max-width: none;
+}
+.restore-date-filters {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  color: #8a978b;
+  font-size: 10px;
+}
+.restore-date-filters label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.restore-date-filters input {
+  width: 132px;
+  padding: 7px 8px;
+  font-size: 10px;
+}
+.restore-list-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #8d9b8f;
+  font-size: 10px;
+  margin: 0 0 9px;
+}
 .table-scroll {
   overflow-x: auto;
+}
+.max-height-300 {
+  max-height: 420px;
+  overflow-y: auto;
+}
+.restore-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0 2px;
+  color: #7c8e7a;
+  font-size: 11px;
 }
 table {
   width: 100%;
@@ -902,6 +975,14 @@ tbody tr:hover {
 .schedule-item .badge {
   margin-left: 15px;
 }
+.schedule-range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.schedule-range .field {
+  margin-bottom: 0;
+}
 .settings-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 260px;
@@ -1238,6 +1319,68 @@ textarea {
 .editor-footer > div {
   display: flex;
   gap: 10px;
+}
+.help-dialog {
+  width: 540px;
+  max-width: 92vw;
+  padding: 0;
+  border: 1px solid #dce4d9;
+  border-radius: 14px;
+  box-shadow: 0 20px 100px #10221e40;
+  color: var(--ink);
+}
+.help-dialog::backdrop {
+  background: #14231d65;
+  backdrop-filter: blur(3px);
+}
+.help-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 25px 30px 22px;
+  border-bottom: 1px solid var(--border);
+}
+.help-dialog-header h2 {
+  font-size: 22px;
+  margin-top: 8px;
+}
+.help-dialog-body {
+  padding: 25px 30px 10px;
+}
+.help-dialog-body section + section {
+  margin-top: 23px;
+}
+.help-dialog-body h3 {
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.help-dialog-body ol,
+.help-dialog-body ul {
+  margin: 0;
+  padding-left: 20px;
+  color: #728273;
+  font-size: 12px;
+  line-height: 2;
+}
+.help-dialog-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 25px;
+  padding-top: 16px;
+  border-top: 1px solid #edf1ec;
+  color: #8b998c;
+  font-size: 11px;
+}
+.help-dialog-meta strong {
+  color: #5b8050;
+}
+.help-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 18px 30px;
+  background: #fcfdfa;
+  border-top: 1px solid var(--border);
 }
 @media (min-width: 1500px) {
   .task-table td {

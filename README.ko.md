@@ -1,8 +1,8 @@
-# 에브리백업 (EveryBackup) 1.0.0
+# 에브리백업 (EveryBackup) 1.0.1
 
 [한국어](README.ko.md) · [English](README.en.md)
 
-Electron 기반 Windows 로컬 파일 백업 앱입니다. 실제 파일 백업·예약·압축·복원·보관에 집중한 로컬 1.0 릴리스이며, Cobian의 모든 기능이 완성된 버전은 아닙니다.
+Electron 기반 Windows 로컬 파일 백업 앱입니다. 실제 파일 백업·예약·압축·복원·보관에 집중한 로컬 1.0.1 릴리스이며, Cobian의 모든 기능이 완성된 버전은 아닙니다.
 
 ## 간편 설치
 
@@ -11,7 +11,7 @@ Electron 기반 Windows 로컬 파일 백업 앱입니다. 실제 파일 백업�
 Windows PowerShell에서 실행하세요. Git과 Node.js 24 이상이 필요합니다.
 
 ```powershell
-git clone https://github.com/Hogrima/EveryBackup.git; Set-Location EveryBackup; npm.cmd ci; npm.cmd run dist:win; Start-Process '.\release\EveryBackup-Setup-1.0.0-x64.exe'
+git clone https://github.com/Hogrima/EveryBackup.git; Set-Location EveryBackup; npm.cmd ci; npm.cmd run dist:win; Start-Process '.\release\EveryBackup-Setup-1.0.1-x64.exe'
 ```
 
 이 명령은 저장소를 내려받고 의존성을 설치한 다음 x64 NSIS 설치 프로그램을 생성해 실행합니다. 첫 실행은 Electron 빌드 파일을 내려받기 때문에 시간이 걸릴 수 있습니다. 설치 후에는 Node.js가 없어도 앱을 실행할 수 있습니다.
@@ -21,7 +21,7 @@ git clone https://github.com/Hogrima/EveryBackup.git; Set-Location EveryBackup; 
 저장소를 이미 내려받았다면 프로젝트 폴더에서 다음만 실행하면 됩니다.
 
 ```powershell
-npm.cmd ci; npm.cmd run dist:win; Start-Process '.\release\EveryBackup-Setup-1.0.0-x64.exe'
+npm.cmd ci; npm.cmd run dist:win; Start-Process '.\release\EveryBackup-Setup-1.0.1-x64.exe'
 ```
 
 ### 개발 모드로 바로 실행
@@ -57,19 +57,21 @@ git clone https://github.com/Hogrima/EveryBackup.git; Set-Location EveryBackup; 
 | Incremental | 직전 성공 데이터 백업과 비교하고 필요한 부모 체인 보존 |
 | Differential | 마지막 성공 Full과 비교 |
 | Dummy | 파일 없이 pre/post/failure/finally 이벤트 실행 |
-| 예약 | 수동, 한 번, 분 간격, 매일, 매주, 매월, 매년 |
+| 예약 | 수동, 한 번, 시간대(시작·종료) 포함 분 간격, 매일, 매주, 매월, 매년 |
 | 압축 | 무압축, ZIP, 7z 및 압축 무결성 검사 |
-| 복원 | 새 폴더 또는 빈 폴더에 시점 복원; 혼합 체인·빈 폴더·한글·0바이트 파일 지원 |
+| 복원 | 새 폴더 또는 빈 폴더에 시점 복원; 페이지화된 목록, 작업명·유형·날짜 검색, 혼합 체인·빈 폴더·한글·0바이트 파일 지원 |
+| 파일명 | `(작업명) YYYY-MM-DD HH-mm-ss (유형).zip/7z` 형식의 압축 파일명 |
 | 보관 | Full 세대·기간·고정 및 조상 보호, 계획 미리보기, 격리 |
 | 필터 | glob, 정규식, 크기, 날짜 기반 포함·제외 규칙 |
 | 이벤트 | 프로그램 및 Windows 서비스 시작/중지, 인자 배열, 시간 제한, 실패 정책 |
 | 상태 저장 | SQLite WAL, JSON v1 이전, 삭제한 작업의 이력·복원 보존 |
+| 도움말 | `?` 버튼의 간편 사용법과 제작자 Hogrima 표시 |
 
 격리는 파일을 같은 저장소의 `.quarantine`으로 이동합니다. 디스크 공간을 확보하거나 영구 삭제하지 않으며, 격리된 세트도 복원할 수 있습니다. 자동 격리는 기본적으로 꺼져 있습니다.
 
 ## 지원 범위
 
-Windows 서비스로 로그인 전에 실행, VSS, FTP/FTPS/SFTP, 다중 목적지, 백업 암호화, SMTP 보고, 자동 업데이트는 로컬 1.0에서 지원하지 않습니다. 일반 파일·폴더의 내용과 수정 시각을 다루며 NTFS ACL·ADS·EFS의 완전한 보존이나 디스크 이미지는 제공하지 않습니다.
+Windows 서비스로 로그인 전에 실행, VSS, FTP/FTPS/SFTP, 다중 목적지, 백업 암호화, SMTP 보고, 자동 업데이트는 로컬 1.0.1에서 지원하지 않습니다. 일반 파일·폴더의 내용과 수정 시각을 다루며 NTFS ACL·ADS·EFS의 완전한 보존이나 디스크 이미지는 제공하지 않습니다.
 
 ## 개발 및 검증
 

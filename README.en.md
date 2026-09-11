@@ -1,8 +1,8 @@
-# EveryBackup 1.0.0
+# EveryBackup 1.0.1
 
 [한국어](README.ko.md) · [English](README.en.md)
 
-EveryBackup is an Electron-based Windows application for local file backups. The 1.0 release focuses on real file backup, scheduling, compression, restore, and retention. It is not a complete implementation of every Cobian feature.
+EveryBackup is an Electron-based Windows application for local file backups. The 1.0.1 release focuses on real file backup, scheduling, compression, restore, and retention. It is not a complete implementation of every Cobian feature.
 
 ## Quick installation
 
@@ -11,7 +11,7 @@ EveryBackup is an Electron-based Windows application for local file backups. The
 Run this in Windows PowerShell. Git and Node.js 24 or later are required.
 
 ```powershell
-git clone https://github.com/Hogrima/EveryBackup.git; Set-Location EveryBackup; npm.cmd ci; npm.cmd run dist:win; Start-Process '.\release\EveryBackup-Setup-1.0.0-x64.exe'
+git clone https://github.com/Hogrima/EveryBackup.git; Set-Location EveryBackup; npm.cmd ci; npm.cmd run dist:win; Start-Process '.\release\EveryBackup-Setup-1.0.1-x64.exe'
 ```
 
 This command clones the repository, installs dependencies, builds the x64 NSIS installer, and launches it. The first run may take a few minutes because Electron build files must be downloaded. After installation, Node.js is not required to run the app.
@@ -21,7 +21,7 @@ The GitHub repository is currently private, so the account running this command 
 If the repository is already cloned, run this from the project directory:
 
 ```powershell
-npm.cmd ci; npm.cmd run dist:win; Start-Process '.\release\EveryBackup-Setup-1.0.0-x64.exe'
+npm.cmd ci; npm.cmd run dist:win; Start-Process '.\release\EveryBackup-Setup-1.0.1-x64.exe'
 ```
 
 ### Run directly in development mode
@@ -57,19 +57,21 @@ git clone https://github.com/Hogrima/EveryBackup.git; Set-Location EveryBackup; 
 | Incremental | Compares with the previous successful data backup and preserves required parent chains |
 | Differential | Compares with the last successful Full backup |
 | Dummy | Runs pre/post/failure/finally events without files |
-| Scheduling | Manual, once, interval, daily, weekly, monthly, and yearly schedules |
+| Scheduling | Manual, once, interval schedules with a start/end time window, daily, weekly, monthly, and yearly schedules |
 | Compression | None, ZIP, or 7z with archive integrity checks |
-| Restore | Point-in-time restore into a new or empty folder, including mixed chains, empty directories, Unicode names, and zero-byte files |
+| Restore | Point-in-time restore into a new or empty folder with a paginated list and task/type/date search, including mixed chains, empty directories, Unicode names, and zero-byte files |
+| Archive names | `(task name) YYYY-MM-DD HH-mm-ss (type).zip/7z` for compressed backups |
 | Retention | Full generations, age, pins, ancestor protection, previews, and quarantine |
 | Filters | glob, regular expression, size, and date include/exclude rules |
 | Events | Program and Windows service start/stop events, argument arrays, timeouts, and failure policies |
 | State | SQLite WAL, JSON v1 migration, and history/restore preservation after task deletion |
+| Help | `?` quick-start and usage dialog with creator Hogrima |
 
 Quarantine moves files into `.quarantine` in the same storage location. It does not free disk space or permanently delete data, and quarantined sets remain restorable. Automatic quarantine is off by default.
 
 ## Scope and limitations
 
-Running as a Windows service before login, VSS, FTP/FTPS/SFTP, multiple destinations, backup encryption, SMTP reports, and automatic updates are not included in local 1.0. The app handles ordinary files and folders plus content and modification times; it does not provide complete preservation of NTFS ACLs, ADS, EFS, or disk images.
+Running as a Windows service before login, VSS, FTP/FTPS/SFTP, multiple destinations, backup encryption, SMTP reports, and automatic updates are not included in local 1.0.1. The app handles ordinary files and folders plus content and modification times; it does not provide complete preservation of NTFS ACLs, ADS, EFS, or disk images.
 
 ## Development and verification
 

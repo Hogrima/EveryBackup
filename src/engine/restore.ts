@@ -100,7 +100,13 @@ export async function executeRestore(
         }
         const extractDir = path.join(tempExtractBase, 'archives', runId)
         await mkdir(extractDir, { recursive: true })
-        const archiveFile = path.join(source.directory, `payload.${source.manifest.format}`)
+        const archiveName = source.manifest.archiveName ?? `payload.${source.manifest.format}`
+        if (
+          path.basename(archiveName) !== archiveName ||
+          !archiveName.toLowerCase().endsWith(`.${source.manifest.format}`)
+        )
+          throw new Error('백업 매니페스트의 압축 파일명이 올바르지 않습니다.')
+        const archiveFile = path.join(source.directory, archiveName)
         await assertPlainPath(archiveFile)
         onProgress?.(
           `${source.manifest.format.toUpperCase()} 백업 세트 해제 중`,

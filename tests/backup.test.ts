@@ -22,6 +22,7 @@ import {
 } from '../src/shared/schema'
 import { isWithin, validatePaths } from '../src/engine/filesystem'
 import { StateStore } from '../src/main/store'
+import { formatBackupArchiveName } from '../src/domain/backup-name'
 import { run, task, fixture } from './helpers'
 
 async function execute(
@@ -78,6 +79,13 @@ test('실제 파일 Full → 증분 → 차등 체인, 삭제·재생성 및 원
   } finally {
     await f.cleanup()
   }
+})
+test('압축 파일명은 작업명·로컬 시각·백업 타입 형식을 따른다', () => {
+  const startedAt = new Date(2024, 0, 1, 12, 0, 9).toISOString()
+  assert.equal(
+    formatBackupArchiveName('문서: 업무', startedAt, 'incremental', 'zip'),
+    '문서_ 업무 2024-01-01 12-00-09 (Incremental).zip'
+  )
 })
 test('변경 없는 증분도 복원 가능한 빈 delta 매니페스트를 남긴다', async () => {
   const f = await fixture()
@@ -202,13 +210,20 @@ for (const format of ['zip', '7z'] as const) {
         ))!
         assert.equal(result.format, format)
         const directory = path.dirname(history[0].manifestPath!)
-        await access(path.join(directory, `payload.${format}`))
+        assert.match(
+          result.archiveName ?? '',
+          new RegExp(
+            `^테스트 백업 \\d{4}-\\d{2}-\\d{2} \\d{2}-\\d{2}-\\d{2} \\(Full\\)\\.${format}$`
+          )
+        )
+        const archiveName = result.archiveName ?? `payload.${format}`
+        await access(path.join(directory, archiveName))
         await assert.rejects(access(path.join(directory, 'data')))
         const extracted = path.join(f.root, 'extracted')
         await mkdir(extracted)
         await promisify(execFile)(
           executable,
-          ['x', path.join(directory, `payload.${format}`), `-o${extracted}`, '-y'],
+          ['x', path.join(directory, archiveName), `-o${extracted}`, '-y'],
           { windowsHide: true }
         )
         assert.equal(

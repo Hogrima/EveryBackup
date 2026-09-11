@@ -1,40 +1,40 @@
 {
-  "version": "1.0.0",
-  "checkedAt": "2026-09-11T03:45:35.890Z",
+  "version": "1.0.1",
+  "checkedAt": "2026-09-11T05:54:09.140Z",
   "allCompiledFilesMatchAsar": true,
   "files": [
     {
-      "file": "out/main/chunks/restore-plan-Bk6PCrfy.js",
-      "sha256": "b473e0bf810a3d3235eb86fe403fc398989413aaaa300c65f321624f5ead38a8"
+      "file": "out/main/chunks/restore-plan-C5qQlA7d.js",
+      "sha256": "9fde970a34599795a5cd38e3916ac1c091434c11537295d2433ad63b1e1710bc"
     },
     {
       "file": "out/main/index.js",
-      "sha256": "1982cc30d83ac58e2b1b21a0776c5ad95f008504347912fda41d2d47b1636e05"
+      "sha256": "a8481a6a32d7dd911ed9dc487f4fd723b0c84f8c0d6dbf473a58cc51917a5286"
     },
     {
       "file": "out/main/worker.js",
-      "sha256": "a93825fed21739127b033d0434a5d34bf561a471b084633489b0f81d4baee481"
+      "sha256": "5856b1b7d026ccae24c0dfd1c3ff7102f2733e69939617e509412edfcb9eecb2"
     },
     {
       "file": "out/preload/index.js",
-      "sha256": "95174391ebd14720d345d9f46ff01154246854a7bb3871cfbae9f2d8cd6c90e1"
+      "sha256": "a049f2ce7f6da91803a77711ea2899ab79a59e23922075eeb53013385bb1ecf7"
     },
     {
-      "file": "out/renderer/assets/index-3mM4oUp4.css",
-      "sha256": "4788c0e07318a1b782a8b5e6752d79611b851d08caafcc3fc1b3a61877134d97"
+      "file": "out/renderer/assets/index-FhivqM9G.css",
+      "sha256": "102b435c14542e35c60eb089cf049b61b4ba1f6ae3af1d48b06e151064ef5227"
     },
     {
-      "file": "out/renderer/assets/index-CIoNlyWW.js",
-      "sha256": "39fe92ab039db6722c74c51e1b09addf44955706a7c8da0b57594750f81677b6"
+      "file": "out/renderer/assets/index-HMl3DRRq.js",
+      "sha256": "1401068ca2286b8863e14dfdad3db957b966d20316bf035faf53dc13d1e39723"
     },
     {
       "file": "out/renderer/index.html",
-      "sha256": "fd87322acded5aed895e2c9dc8f616d136a308f2b95df53e094db85e69f5df33"
+      "sha256": "b111eb12931dd66fdb4be8e084f4776b07219f382a2a33b2d4fca5a5ed62a413"
     }
   ],
   "installer": {
-    "name": "EveryBackup-Setup-1.0.0-x64.exe",
-    "bytes": 112799902,
-    "sha256": "85093453786170757c49aad59fee3e0824122fb7274a63834be16b35735d1298"
+    "name": "EveryBackup-Setup-1.0.1-x64.exe",
+    "bytes": 112803570,
+    "sha256": "f64963d9c70f8c6c129be4d6cc3630b7488f81e54baa9c3f42355f6995cbbe42"
   }
 }

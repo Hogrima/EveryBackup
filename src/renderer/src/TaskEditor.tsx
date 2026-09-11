@@ -68,7 +68,7 @@ export function TaskEditor({
       manual: { kind: 'manual' },
       daily: { kind: 'daily', time },
       weekly: { kind: 'weekly', time, days: [1] },
-      interval: { kind: 'interval', minutes: 60 },
+      interval: { kind: 'interval', minutes: 60, startTime: '09:00', endTime: '18:00' },
       monthly: { kind: 'monthly', time, day: 1 },
       yearly: { kind: 'yearly', time, month: 1, day: 1 },
       once: { kind: 'once', at: new Date(Date.now() + 3600000).toISOString() }
@@ -296,20 +296,64 @@ export function TaskEditor({
                 </div>
               )}
               {task.schedule.kind === 'interval' && (
-                <div className="field">
-                  <label htmlFor="interval">간격 (분)</label>
-                  <input
-                    id="interval"
-                    type="number"
-                    min="1"
-                    value={task.schedule.minutes}
-                    onChange={(event) =>
-                      update({
-                        schedule: { kind: 'interval', minutes: Number(event.target.value) }
-                      })
-                    }
-                  />
-                </div>
+                <>
+                  <div className="schedule-range">
+                    <div className="field">
+                      <label htmlFor="interval-start">시작 시간</label>
+                      <input
+                        id="interval-start"
+                        type="time"
+                        value={task.schedule.startTime}
+                        onChange={(event) =>
+                          update({
+                            schedule: {
+                              ...task.schedule,
+                              startTime: event.target.value
+                            } as Extract<Schedule, { kind: 'interval' }>
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="interval-end">종료 시간</label>
+                      <input
+                        id="interval-end"
+                        type="time"
+                        value={task.schedule.endTime}
+                        onChange={(event) =>
+                          update({
+                            schedule: {
+                              ...task.schedule,
+                              endTime: event.target.value
+                            } as Extract<Schedule, { kind: 'interval' }>
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="interval">간격 (분)</label>
+                    <input
+                      id="interval"
+                      type="number"
+                      min="1"
+                      max="525600"
+                      value={task.schedule.minutes}
+                      onChange={(event) =>
+                        update({
+                          schedule: {
+                            ...task.schedule,
+                            minutes: Number(event.target.value)
+                          } as Extract<Schedule, { kind: 'interval' }>
+                        })
+                      }
+                    />
+                    <p className="hint">
+                      지정한 시작 시각부터 간격대로 실행하며 종료 시각까지 포함합니다. 예:
+                      09:00~18:00, 60분 간격.
+                    </p>
+                  </div>
+                </>
               )}
               {task.schedule.kind === 'weekly' && (
                 <div className="field">

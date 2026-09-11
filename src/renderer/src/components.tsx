@@ -150,7 +150,7 @@ export function scheduleLabel(schedule: Schedule): string {
     case 'once':
       return `한 번 · ${date(schedule.at)}`
     case 'interval':
-      return `${schedule.minutes}분마다`
+      return `${schedule.startTime}~${schedule.endTime} · ${schedule.minutes}분마다`
     case 'daily':
       return `매일 ${schedule.time}`
     case 'weekly':

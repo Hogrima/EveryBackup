@@ -13,6 +13,7 @@ const api: DesktopAPI = {
   cancelRun: () => ipcRenderer.invoke('runs:cancel'),
   saveSettings: (settings) => ipcRenderer.invoke('settings:save', settings),
   choosePath: (kind) => ipcRenderer.invoke('dialog:path', kind),
+  listRestoreRuns: (query) => ipcRenderer.invoke('restore:list', query),
   previewRestore: (runId) => ipcRenderer.invoke('restore:preview', runId),
   executeRestore: (runId, targetDirectory) =>
     ipcRenderer.invoke('restore:execute', runId, targetDirectory),

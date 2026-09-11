@@ -20,9 +20,9 @@ function walk(directory) {
   }
 }
 walk(path.join(root, 'out'))
-const installer = path.join(root, 'release', 'EveryBackup-Setup-1.0.0-x64.exe')
+const installer = path.join(root, 'release', 'EveryBackup-Setup-1.0.1-x64.exe')
 const result = {
-  version: '1.0.0',
+  version: '1.0.1',
   checkedAt: new Date().toISOString(),
   allCompiledFilesMatchAsar: true,
   files: records,

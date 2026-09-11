@@ -1,8 +1,8 @@
-# 로컬 1.0 수정 및 검증 기록
+# 로컬 1.0.1 수정 및 검증 기록
 
-검증일: 2026-09-11. 환경: Windows 11 빌드 26200, Node.js 24.11.1, Electron 44.3.0, electron-builder 26.15.3.
+검증일: 2026-09-11. 버전: **1.0.1**. 환경: Windows 11 빌드 26200, Node.js 24.11.1, Electron 44.3.0, electron-builder 26.15.3.
 
-**결과: 아래 로컬 1.0 검증 범위에서 실패 없이 통과했다.** Cobian 전체 기능 완성이나 모든 환경에서 오류가 전혀 없음을 보증하는 결과는 아니다. 서비스·VSS·원격 전송 등 미지원 범위는 FEATURE_MATRIX에 명시했다.
+**결과: 1.0.1 변경분과 기존 로컬 검증 범위를 실패 없이 통과했다.** Cobian 전체 기능 완성이나 모든 환경에서 오류가 전혀 없음을 보증하는 결과는 아니다. 서비스·VSS·원격 전송 등 미지원 범위는 FEATURE_MATRIX에 명시했다.
 
 수정 전 작성자의 검증 주장은 [VERIFICATION-PREVIOUS.md](VERIFICATION-PREVIOUS.md), 이를 반박한 독립 검증은 [REVIEW-1.0.0.md](REVIEW-1.0.0.md)에 보존했다.
 
@@ -10,12 +10,12 @@
 
 | 검사 | 실제 결과 | 범위 |
 |---|---|---|
-| `npm.cmd run check` | **57/57 통과**, skip 0, 타입 검사·빌드 통과 | 원래 테스트, review 회귀, release 및 archive-safety 테스트 |
+| `npm.cmd run check` | **60/60 통과**, skip 0, 타입 검사·빌드 통과 | 원래 테스트, review 회귀, release 및 archive-safety 테스트와 1.0.1 스케줄·파일명·복원 페이지 테스트 |
 | `npm.cmd run format:check` | 통과 | 소스/테스트/스크립트 포맷 |
-| `npm.cmd run smoke:electron` | 통과, 종료 코드 0 | 개발 Electron 44.3.0; packaged=false |
-| `npm.cmd run dist:win` | 통과, 종료 코드 0 | 최종 x64 NSIS 설치 파일 생성 |
-| `npm.cmd run smoke:packaged` | **통과, 종료 코드 0**, packaged=true | 실제 release/win-unpacked/EveryBackup.exe 및 app.asar의 코드로 실행 |
-| `node scripts/verify-package.cjs` | 통과 | 컴파일된 7개 파일 모두 app.asar 바이트와 일치, 설치 파일 해시 기록 |
+| `npm.cmd run smoke:electron` | **통과, 종료 코드 0**, version=1.0.1 | 개발 Electron 44.3.0; packaged=false |
+| `npm.cmd run dist:win` | **통과, 종료 코드 0** | `EveryBackup-Setup-1.0.1-x64.exe` 생성 |
+| `npm.cmd run smoke:packaged` | **통과, 종료 코드 0**, version=1.0.1, packaged=true | 실제 release/win-unpacked/EveryBackup.exe 및 app.asar의 코드로 실행 |
+| `node scripts/verify-package.cjs` | **통과** | 컴파일된 7개 파일 모두 app.asar 바이트와 일치, 설치 파일 해시 기록 |
 | Authenticode | **NotSigned** | 코드 서명 없음 |
 
 개발 Electron의 초기 샌드박스 실행에서는 GPU 프로세스가 DLL 오류로 종료되었다. 동일 검사를 승인된 일반 Windows 실행으로 수행해 통과했다. 배포 빌드의 초기 다운로드도 샌드박스 네트워크 제한으로 실패했으나 다운로드 권한으로 재실행해 성공했다. 이 실패를 앱 기능 통과로 계산하지 않았으며, 뒤의 성공 기록을 별도로 보존했다.
@@ -31,6 +31,13 @@
 7. 한 번 스케줄의 Dummy가 실제 외부 Node 프로세스를 실행해 테스트 마커를 생성하고 예약이 소진됨을 확인.
 8. 작업 삭제 후 과거 이력과 복원 가능성이 유지됨을 확인.
 9. React 편집기/고급 옵션/보관 화면 확인 및 스크린샷 저장. 앱 정상 종료 코드 0 확인.
+
+## 1.0.1 변경 검증
+
+- 지정 간격 스케줄의 시작 시각·종료 시각·분 간격을 저장하고, 시간대 밖이면 다음 날짜의 시작 시각으로 계산하는 순수 함수 테스트를 통과했다.
+- 새 압축 세트의 ZIP/7z 파일명이 작업명·로컬 시각·백업 타입을 포함하고, 1.0 이전 `payload.*` 매니페스트도 계속 복원할 수 있음을 테스트했다.
+- 복원 목록은 SQLite에서 성공·비 Dummy·매니페스트 보유 행만 검색하고, 날짜 범위와 작업명/유형/시각 문자열을 적용한 뒤 페이지 단위로 반환한다. 저장소 테스트에서 25개 성공 지점의 검색·페이지 경계를 확인했다.
+- `?` 도움말 버튼, 사용법, 제작자 `Hogrima`, 1.0.1 표기는 renderer 타입 검사·프로덕션 빌드 및 패키지 smoke에 포함된 화면 코드로 확인했다.
 
 검증은 `.test-data` 아래 고유 프로필과 고유 원본/저장소만 사용했다. 사용자의 정상 EveryBackup 프로필, 실사용 백업, Windows 시작 프로그램 등록을 수정하지 않았다. 배포 검사에서 사용한 실행 파일은 개발 electron.exe가 아니다.
 
@@ -59,18 +66,18 @@
 ## 배포 파일
 
 ```text
-파일: release/EveryBackup-Setup-1.0.0-x64.exe
-크기: 112,799,902 bytes
-SHA-256: 85093453786170757c49aad59fee3e0824122fb7274a63834be16b35735d1298
+파일: release/EveryBackup-Setup-1.0.1-x64.exe
+크기: 112,803,570 bytes
+SHA-256: f64963d9c70f8c6c129be4d6cc3630b7488f81e54baa9c3f42355f6995cbbe42
 서명: NotSigned
 ```
 
-해시 텍스트는 `release/EveryBackup-Setup-1.0.0-x64.exe.sha256`에도 저장했다. 배포 EXE가 읽는 app.asar의 모든 out 파일과 최종 빌드 출력이 일치한다.
+해시 텍스트는 `release/EveryBackup-Setup-1.0.1-x64.exe.sha256`에도 저장했다. 배포 EXE가 읽는 app.asar의 모든 out 파일과 최종 빌드 출력이 일치한다.
 
 ## 수행하지 않은 검증과 사용 범위
 
 - 실제 NSIS 설치/업그레이드/제거, 바로가기, Windows 재로그인 자동 실행: 전용 VM에서 별도 검증 필요. 설치 파일 생성과 packaged EXE 실행 성공을 이 검사들의 성공으로 대신하지 않는다.
-- Windows 서비스·로그인 전 실행·VSS, FTP/FTPS/SFTP, 다중 목적지, 백업 암호화·분할, SMTP, 자동 업데이트: 로컬 1.0 미지원.
+- Windows 서비스·로그인 전 실행·VSS, FTP/FTPS/SFTP, 다중 목적지, 백업 암호화·분할, SMTP, 자동 업데이트: 로컬 1.0.1 미지원.
 - 하드웨어 전원 차단, 디스크 오류 주입, 모든 NTFS 메타데이터, 4GB+ 파일, 10만 파일 성능, UNC 인증, 모든 DPI/Windows 버전: 전체 검증 미수행.
 - 보관 정책은 격리이며 영구 삭제 또는 저장 공간 확보 기능이 아니다. 격리된 백업은 복원할 수 있다.
 - 잠겨 읽을 수 없는 파일은 백업 실패로 처리한다. 실행 중인 데이터베이스의 시점 일관성은 보장하지 않는다.
