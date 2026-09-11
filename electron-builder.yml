@@ -1,0 +1,31 @@
+appId: kr.everybackup.desktop
+productName: 에브리백업
+directories:
+  output: release
+  buildResources: resources
+files:
+  - out/**/*
+  - package.json
+asar: true
+extraResources:
+  - from: resources/icon.png
+    to: icon.png
+win:
+  icon: resources/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+  executableName: EveryBackup
+  artifactName: EveryBackup-Setup-${version}-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 에브리백업
+  uninstallDisplayName: 에브리백업
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  installerLanguages: [ko_KR, en_US]

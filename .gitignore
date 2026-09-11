@@ -1,0 +1,10 @@
+node_modules/
+out/
+dist/
+release/
+.test-data/
+/백업/
+.preview-profile/
+*.log
+.env*
+!.env.example

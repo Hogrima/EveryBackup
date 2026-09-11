@@ -1,0 +1,40 @@
+{
+  "version": "1.0.0",
+  "checkedAt": "2026-09-11T03:45:35.890Z",
+  "allCompiledFilesMatchAsar": true,
+  "files": [
+    {
+      "file": "out/main/chunks/restore-plan-Bk6PCrfy.js",
+      "sha256": "b473e0bf810a3d3235eb86fe403fc398989413aaaa300c65f321624f5ead38a8"
+    },
+    {
+      "file": "out/main/index.js",
+      "sha256": "1982cc30d83ac58e2b1b21a0776c5ad95f008504347912fda41d2d47b1636e05"
+    },
+    {
+      "file": "out/main/worker.js",
+      "sha256": "a93825fed21739127b033d0434a5d34bf561a471b084633489b0f81d4baee481"
+    },
+    {
+      "file": "out/preload/index.js",
+      "sha256": "95174391ebd14720d345d9f46ff01154246854a7bb3871cfbae9f2d8cd6c90e1"
+    },
+    {
+      "file": "out/renderer/assets/index-3mM4oUp4.css",
+      "sha256": "4788c0e07318a1b782a8b5e6752d79611b851d08caafcc3fc1b3a61877134d97"
+    },
+    {
+      "file": "out/renderer/assets/index-CIoNlyWW.js",
+      "sha256": "39fe92ab039db6722c74c51e1b09addf44955706a7c8da0b57594750f81677b6"
+    },
+    {
+      "file": "out/renderer/index.html",
+      "sha256": "fd87322acded5aed895e2c9dc8f616d136a308f2b95df53e094db85e69f5df33"
+    }
+  ],
+  "installer": {
+    "name": "EveryBackup-Setup-1.0.0-x64.exe",
+    "bytes": 112799902,
+    "sha256": "85093453786170757c49aad59fee3e0824122fb7274a63834be16b35735d1298"
+  }
+}

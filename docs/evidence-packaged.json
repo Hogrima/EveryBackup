@@ -1,0 +1,21 @@
+{
+  "status": "passed",
+  "application": {
+    "version": "1.0.0",
+    "packaged": true,
+    "electron": "44.3.0"
+  },
+  "checks": [
+    "version, actual packaged status, sandbox preload IPC",
+    "Full/Incremental/Differential, Worker restore, empty directories, collision rejection",
+    "ZIP and 7z backup/restore through packaged IPC/Worker",
+    "Pin, retention preview, quarantine and subsequent restore",
+    "automatic quarantine after successful Full, pinned Full preserved",
+    "once scheduling and real Dummy event",
+    "delete task preserves historical restore",
+    "React editor, advanced options and retention page"
+  ],
+  "fixture": "C:\\Anti\\EveryBackup\\.test-data\\packaged-2Wbm4z",
+  "executable": "C:\\Anti\\EveryBackup\\release\\win-unpacked\\EveryBackup.exe",
+  "timestamp": "2026-09-11T03:45:35.859Z"
+}
