@@ -95,8 +95,10 @@ if ($running.Count -gt 0) {
 }
 
 Write-Step ($(if ($Silent) { '설치 중입니다 (화면 없이)' } else { '설치 프로그램을 엽니다' }))
-$arguments = if ($Silent) { @('/S') } else { @() }
-$process = Start-Process -FilePath $file -ArgumentList $arguments -Wait -PassThru
+# Start-Process rejects an empty -ArgumentList, so pass it only for the silent install.
+$startArgs = @{ FilePath = $file; Wait = $true; PassThru = $true }
+if ($Silent) { $startArgs.ArgumentList = '/S' }
+$process = Start-Process @startArgs
 if ($process.ExitCode -ne 0) { throw "설치 프로그램이 오류 코드 $($process.ExitCode)로 끝났습니다. 내려받은 파일: $file" }
 
 $installed = (Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\EveryBackupRust' -ErrorAction SilentlyContinue).DisplayVersion
