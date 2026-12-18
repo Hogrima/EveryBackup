@@ -4,10 +4,11 @@
 
 | 검사 | 결과 | 경계 |
 |---|---|---|
-| `npm run release:github` | `v2.0.1` 릴리스(비공개 저장소, Latest)에 설치 파일·독립 EXE·`.sha256` 2개·`install.ps1` 게시. 소유자 계정·푸시·해시 확인 통과 | 태그는 `rust-native-cobian-compat` 브랜치 커밋(아직 master 미병합) |
-| README 한 줄 명령의 다운로드 단계 | `gh release download`로 받은 `install.ps1`이 저장소 파일과 해시 동일 | `.test-data`에 받음 |
-| `install.ps1 -Portable` (Windows PowerShell 5.1) | 최신 릴리스 탐색 → 다운로드 → SHA-256 일치 → 지정 폴더 저장. 같은 파일이 있으면 덮어쓰지 않고 실패 | `.test-data` 하위 폴더 |
-| 오류 경로 | gh 없이 비공개 저장소 → 로그인 안내와 함께 실패, 없는 버전(`-Version 9.9.9`) → 명확히 실패 | 해시 불일치 경로는 실제 변조 파일로 시험하지 않음(코드 검토만) |
+| `v2.0.1` 릴리스 | Latest. 자산은 Rust 설치 파일·`.sha256`·`install.ps1` 3개만(처음 올린 독립 EXE 2개는 제거) | 태그는 `rust-native-cobian-compat` 커밋(아직 master 미병합). Electron `v1.0.1` 릴리스는 남아 있음 |
+| README 한 줄 명령의 다운로드 단계 | 받은 `install.ps1`이 저장소 파일과 해시 동일, 5.1 구문 오류 0 | `.test-data`에 받음 |
+| `install.ps1 -DownloadOnly` (Windows PowerShell 5.1) | 최신 릴리스 → Rust 설치 파일 다운로드 → SHA-256 일치(37925b…) → 지정 폴더 저장 | 실행/설치는 안 함 |
+| 이전 판 오류 경로 | gh 없이 비공개 저장소 → 로그인 안내와 함께 실패, 같은 파일이 있으면 덮어쓰지 않고 실패 | 해시 불일치는 코드 검토만 |
+| `npm run release:github`의 이전 릴리스 정리 | 구문 검사만. 다음 버전 게시 때 처음 실행됨 | |
 | 설치 모드(기본/`-Silent`) | **미실행** | 이 PC의 실제 사용자 설치를 바꾸므로 전용 VM 검증 대상 |
 
 ## 2026-12-18 2.0.1 화면 개선 검사

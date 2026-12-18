@@ -1,6 +1,8 @@
 // Publishes release/ artifacts of the version in native/Cargo.toml as GitHub release v<version>.
 // Refuses to run unless the active gh login is the repository owner, HEAD is pushed and the
 // files' SHA-256 match their .sha256 files. Never replaces an existing release.
+// GitHub keeps only the newest Rust installer: after publishing, older releases that carry a
+// Rust setup are removed (their git tags stay, so any version can be rebuilt).
 const {spawnSync} = require('node:child_process')
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto')
 const REPO = 'Hogrima/EveryBackup', OWNER = REPO.split('/')[0]
@@ -17,7 +19,7 @@ const tag = `v${version}`
 const notes = path.join(root, `docs/release-notes/${tag}.md`)
 if (!fs.existsSync(notes)) fail(`릴리스 노트가 없습니다: ${path.relative(root, notes)}`)
 
-const files = [`EveryBackup-Rust-Setup-${version}-x64.exe`, `EveryBackup-Rust-${version}-x64.exe`].flatMap(name => {
+const files = [`EveryBackup-Rust-Setup-${version}-x64.exe`].flatMap(name => {
  const file = path.join(root, 'release', name), hashFile = file + '.sha256'
  if (!fs.existsSync(file) || !fs.existsSync(hashFile)) fail(`${name} 또는 .sha256이 없습니다. 먼저 npm run dist:win 을 실행하세요.`)
  const expected = fs.readFileSync(hashFile, 'utf8').trim().split(/\s+/)[0].toLowerCase()
@@ -42,4 +44,12 @@ const args = ['release', 'create', tag, ...files, '--repo', REPO, '--target', he
  '--title', `에브리백업 ${version}`, '--notes-file', notes, '--latest']
 if (process.argv.includes('--dry-run')) { console.log(['gh', ...args].join(' ')); process.exit(0) }
 const created = run('gh', args, {stdio: 'inherit'})
-process.exit(created.code)
+if (created.code !== 0) process.exit(created.code)
+
+const older = run('gh', ['api', `repos/${REPO}/releases?per_page=100`, '--jq',
+ `.[] | select(.tag_name != "${tag}") | select([.assets[].name | test("^EveryBackup-Rust-Setup-")] | any) | .tag_name`])
+if (older.code !== 0) fail(`이전 릴리스 목록을 읽지 못했습니다: ${older.err}`)
+for (const old of older.out.split(/\r?\n/).filter(Boolean)) {
+ const removed = run('gh', ['release', 'delete', old, '--repo', REPO, '--yes'])
+ console.log(`[release] 이전 Rust 릴리스 ${old} ${removed.code === 0 ? '정리(태그 유지)' : '정리 실패: ' + removed.err}`)
+}

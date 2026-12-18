@@ -12,7 +12,7 @@ Paste into Windows PowerShell. It downloads the latest release installer, **veri
 $d = Join-Path $env:TEMP 'EveryBackup-installer'; gh release download --repo Hogrima/EveryBackup --pattern install.ps1 --dir $d --clobber; if ($LASTEXITCODE -eq 0) { powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $d 'install.ps1') }
 ```
 
-The repository is private: sign in with [GitHub CLI](https://cli.github.com/) (`gh auth login`) using an account that can read it. Installs per user into `%LOCALAPPDATA%\Programs\EveryBackupRust` without admin rights; settings and history are kept on upgrade. Options for `install.ps1`: `-Version 2.0.1`, `-Silent`, `-Portable [-Destination <folder>]`. ZIP/7z and archive passwords need 7-Zip. The installer is not code-signed.
+The repository is private: sign in with [GitHub CLI](https://cli.github.com/) (`gh auth login`) using an account that can read it. Installs per user into `%LOCALAPPDATA%\Programs\EveryBackupRust` without admin rights; settings and history are kept on upgrade. The release holds only the newest Rust installer and the command always installs that version (add `-Silent` for an unattended install). ZIP/7z and archive passwords need 7-Zip. The installer is not code-signed.
 
 New artifacts: `target/release/everybackup-native.exe`, `release/EveryBackup-Rust-Setup-2.0.1-x64.exe`.
 

@@ -4,7 +4,7 @@
 
 설치 파일은 현재 사용자 `%LOCALAPPDATA%\Programs\EveryBackupRust`에 설치하며, 별도 `%APPDATA%\EveryBackupRust\data`를 사용한다. 앱 설정에서 로그인 자동 실행을 저장해야 등록된다. 설치 자체로 자동 실행을 켜지 않는다. 제거기는 앱 실행 파일·바로가기·자체 시작 항목만 대상으로 하며 사용자 프로필/백업을 재귀 삭제하지 않는다.
 
-GitHub 배포: `npm run release:github`가 `v<버전>` 릴리스에 설치 파일·독립 EXE·`.sha256`·`scripts/install.ps1`을 올린다(소유자 `Hogrima` 계정·푸시된 커밋·해시 일치를 확인하고, 기존 릴리스는 덮어쓰지 않음). 사용자는 README의 한 줄 명령으로 `install.ps1`을 받아 실행하며, 이 스크립트는 로그인된 GitHub CLI(비공개 저장소) 또는 익명 HTTPS(공개 저장소)로 받고 SHA-256이 다르면 실행하지 않는다. 릴리스 노트는 `docs/release-notes/`에 둔다.
+GitHub 배포: `npm run release:github`가 `v<버전>` 릴리스에 설치 파일·`.sha256`·`scripts/install.ps1`만 올리고 이전 Rust 릴리스를 정리해 최신 버전만 남긴다(소유자 `Hogrima` 계정·푸시된 커밋·해시 일치를 확인, 같은 버전은 덮어쓰지 않음, git 태그는 유지). 독립 실행 EXE는 로컬 `release/`에만 만든다. 사용자는 README의 한 줄 명령으로 `install.ps1`을 받아 실행하며, 이 스크립트는 최신 릴리스의 Rust 설치 파일만 대상으로 하고 로그인된 GitHub CLI(비공개 저장소) 또는 익명 HTTPS(공개 저장소)로 받고 SHA-256이 다르면 실행하지 않는다. 릴리스 노트는 `docs/release-notes/`에 둔다.
 
 생성된 SHA-256은 각 `.exe.sha256`에 저장한다. 코드 서명과 전용 VM의 실제 설치/제거/업그레이드/재로그인은 아직 검증하지 않았다. 아래는 이전 Electron 배포 기록이다.
 

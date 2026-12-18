@@ -18,17 +18,7 @@ $d = Join-Path $env:TEMP 'EveryBackup-installer'; gh release download --repo Hog
 - ZIP/7z 압축과 압축 비밀번호에는 7-Zip이 필요합니다. 없으면 설치 도우미가 알려 줍니다(`winget install 7zip.7zip`).
 - 코드 서명이 없어 SmartScreen 경고가 나올 수 있습니다. 설치 도우미는 릴리스에 함께 올린 `.sha256`과 다르면 실행하지 않습니다.
 
-설치 도우미 옵션 (`install.ps1` 뒤에 붙입니다):
-
-| 옵션 | 동작 |
-|---|---|
-| `-Version 2.0.1` | 특정 버전 설치 (기본: 최신) |
-| `-Silent` | 설치 화면 없이 설치 |
-| `-Portable` | 설치하지 않고 독립 실행 EXE만 다운로드 폴더에 저장 (`-Destination 폴더`로 위치 지정) |
-
-예: `powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $d 'install.ps1') -Silent`
-
-릴리스 페이지에서 `EveryBackup-Rust-Setup-<버전>-x64.exe`를 직접 받아 실행해도 됩니다.
+GitHub 릴리스에는 **최신 Rust 설치 파일 하나만** 올라가며, 이 명령은 항상 그 최신 버전만 설치합니다(이전 버전·Electron 버전은 설치하지 않음). 설치 화면 없이 설치하려면 마지막에 `-Silent`를 붙입니다.
 
 ### 새 버전 게시 (관리자용)
 
@@ -40,7 +30,7 @@ git push
 npm run release:github
 ```
 
-`release:github`는 현재 gh 계정이 저장소 소유자(`Hogrima`)인지, 커밋이 푸시됐는지, 파일 해시가 `.sha256`과 같은지 확인한 다음 `v<버전>` 릴리스를 만들고 설치 파일·독립 EXE·`.sha256`·`install.ps1`을 올립니다. 같은 버전 릴리스가 이미 있으면 덮어쓰지 않습니다.
+`release:github`는 현재 gh 계정이 저장소 소유자(`Hogrima`)인지, 커밋이 푸시됐는지, 설치 파일 해시가 `.sha256`과 같은지 확인한 다음 `v<버전>` 릴리스(Latest)를 만들고 설치 파일·`.sha256`·`install.ps1`만 올립니다. 이어서 이전 Rust 릴리스를 정리해 GitHub에는 최신 버전만 남깁니다(git 태그는 남겨 언제든 다시 빌드 가능). 같은 버전 릴리스가 이미 있으면 덮어쓰지 않습니다.
 
 ## 실행 파일
 
