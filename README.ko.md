@@ -24,7 +24,7 @@ curl -fsSL -o "%TEMP%\EveryBackup-install.ps1" https://github.com/Hogrima/EveryB
 - GitHub 계정이나 별도 프로그램 없이 Windows 10/11 기본 기능만으로 설치됩니다.
 - 설치 위치: `%LOCALAPPDATA%\Programs\EveryBackupRust` (관리자 권한 불필요). 이전 Rust 버전 위에 덮어 설치되며 설정·백업 기록(`%APPDATA%\EveryBackupRust\data`)은 그대로 유지됩니다.
 - 앱이 실행 중이면 트레이 아이콘의 "앱 종료"로 끈 뒤 설치하라고 안내합니다.
-- ZIP/7z 압축과 압축 비밀번호에는 7-Zip이 필요합니다. 없으면 설치 도우미가 알려 줍니다(`winget install 7zip.7zip`).
+- ZIP/7z 압축과 압축 비밀번호에는 7-Zip이 필요합니다. 없으면 설치 도우미가 알려 줍니다(`winget install 7zip.7zip --source winget`).
 - 코드 서명이 없어 SmartScreen 경고가 나올 수 있습니다. 설치 도우미는 릴리스에 함께 올린 `.sha256`과 다르면 실행하지 않습니다.
 
 GitHub 릴리스에는 **최신 Rust 설치 파일 하나만** 올라가며, 이 명령은 항상 그 최신 버전만 설치합니다(이전 버전·Electron 버전은 설치하지 않음). 설치 화면 없이 설치하려면 마지막에 `-Silent`를 붙입니다.

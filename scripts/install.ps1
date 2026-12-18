@@ -74,7 +74,7 @@ Write-Step "SHA-256 확인 완료 ($actual)"
 
 # 5. 7-Zip 안내 (ZIP/7z 압축·비밀번호에 필요)
 $sevenZip = @("$env:ProgramFiles\7-Zip\7z.exe", "${env:ProgramFiles(x86)}\7-Zip\7z.exe") | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
-if (-not $sevenZip) { Write-Note '7-Zip이 없습니다. ZIP/7z 압축과 압축 비밀번호를 쓰려면 7-Zip을 설치하세요 (예: winget install 7zip.7zip).' }
+if (-not $sevenZip) { Write-Note '7-Zip이 없습니다. ZIP/7z 압축과 압축 비밀번호를 쓰려면 7-Zip을 설치하세요 (예: winget install 7zip.7zip --source winget).' }
 
 if ($DownloadOnly) {
     New-Item -ItemType Directory -Force -Path $DownloadOnly | Out-Null
@@ -95,8 +95,10 @@ if ($running.Count -gt 0) {
 }
 
 Write-Step ($(if ($Silent) { '설치 중입니다 (화면 없이)' } else { '설치 프로그램을 엽니다' }))
-$arguments = if ($Silent) { @('/S') } else { @() }
-$process = Start-Process -FilePath $file -ArgumentList $arguments -Wait -PassThru
+# Start-Process rejects an empty -ArgumentList, so pass it only for the silent install.
+$startArgs = @{ FilePath = $file; Wait = $true; PassThru = $true }
+if ($Silent) { $startArgs.ArgumentList = '/S' }
+$process = Start-Process @startArgs
 if ($process.ExitCode -ne 0) { throw "설치 프로그램이 오류 코드 $($process.ExitCode)로 끝났습니다. 내려받은 파일: $file" }
 
 $installed = (Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\EveryBackupRust' -ErrorAction SilentlyContinue).DisplayVersion
