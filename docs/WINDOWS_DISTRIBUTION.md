@@ -1,6 +1,6 @@
 # Rust 전환 배포 안내 (2026-11-07)
 
-현재 기본 배포는 `npm run dist:win`으로 만드는 `release/EveryBackup-Rust-Setup-2.0.0-dev-x64.exe`와 독립 실행 파일 `release/EveryBackup-Rust-2.0.0-dev-x64.exe`다. 실행 PC에는 Rust/Node.js/Electron 설치가 필요 없다. ZIP/7z를 사용할 때만 별도 7-Zip 실행 파일을 설정한다.
+현재 기본 배포는 `npm run dist:win`으로 만드는 `release/EveryBackup-Rust-Setup-2.0.1-x64.exe`와 독립 실행 파일 `release/EveryBackup-Rust-2.0.1-x64.exe`다. 실행 PC에는 Rust/Node.js/Electron 설치가 필요 없다. ZIP/7z를 사용할 때만 별도 7-Zip 실행 파일을 설정한다. 이전 배포 파일(1.0.x Electron, 2.0.0-dev)은 `release/old/`에 보관한다. 파일 이름의 버전은 `native/Cargo.toml`에서 읽는다.
 
 설치 파일은 현재 사용자 `%LOCALAPPDATA%\Programs\EveryBackupRust`에 설치하며, 별도 `%APPDATA%\EveryBackupRust\data`를 사용한다. 앱 설정에서 로그인 자동 실행을 저장해야 등록된다. 설치 자체로 자동 실행을 켜지 않는다. 제거기는 앱 실행 파일·바로가기·자체 시작 항목만 대상으로 하며 사용자 프로필/백업을 재귀 삭제하지 않는다.
 

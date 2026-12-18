@@ -77,6 +77,36 @@ fn main() -> Result<()> {
         run.finished_at = Some(chrono::Utc::now().to_rfc3339());
         store.save_run(&run)?;
     }
+    // An hourly business-hours job and a failed / warning history for visual QA.
+    let source = root.join("sources").join("안치관리");
+    fs::create_dir_all(&source)?;
+    fs::write(source.join("안치관리_be.accdb"), "db")?;
+    let hourly = Task {
+        name: "안치관리".into(),
+        storage_group: "안치관리".into(),
+        sources: vec![source.to_string_lossy().into()],
+        destination: destination.to_string_lossy().into(),
+        enabled: true,
+        schedule: serde_json::json!({"kind":"interval","minutes":60,"startTime":"09:18","endTime":"18:18","days":[1,2,3,4,5]}),
+        ..Task::default()
+    };
+    store.save_scheduled_task(&hourly)?;
+    let mut warn = Run::new(&hourly);
+    warn.status = "succeeded".into();
+    warn.effective_type = "full".into();
+    warn.warnings = 1;
+    warn.files = 1;
+    warn.message = "1개 파일 검증 완료 · 경고 1건: 건너뜀 안치관리_be.accdb: 열 수 없음".into();
+    warn.finished_at = Some(chrono::Utc::now().to_rfc3339());
+    store.save_run(&warn)?;
+    let tasks = store.tasks()?;
+    if let Some(project) = tasks.iter().find(|t| t.name == "프로젝트 소스") {
+        let mut failed = Run::new(project);
+        failed.status = "failed".into();
+        failed.message = "저장 공간 부족: 필요 120 MB, 가용 40 MB".into();
+        failed.finished_at = Some(chrono::Utc::now().to_rfc3339());
+        store.save_run(&failed)?;
+    }
     println!("{}", root.join("profile").display());
     Ok(())
 }

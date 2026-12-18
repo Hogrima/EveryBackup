@@ -7,8 +7,8 @@
 ## 실행 파일
 
 - Rust 실행 파일: `target/release/everybackup-native.exe`
-- 배포용 독립 EXE: `release/EveryBackup-Rust-2.0.0-dev-x64.exe`
-- 별도 설치 파일: `release/EveryBackup-Rust-Setup-2.0.0-dev-x64.exe`
+- 배포용 독립 EXE: `release/EveryBackup-Rust-2.0.1-x64.exe`
+- 별도 설치 파일: `release/EveryBackup-Rust-Setup-2.0.1-x64.exe`
 - 설치 파일은 서명되지 않았으며 실제 설치/제거/재로그인은 전용 VM 검증 대상이다.
 - 압축은 별도 설치한 7-Zip의 `7z.exe`를 사용한다.
 

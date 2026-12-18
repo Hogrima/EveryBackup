@@ -1,4 +1,5 @@
 use super::*;
+use crate::design::MUTED;
 use everybackup_native::store::{RunQuery, PAGE_SIZE};
 pub(super) fn pager(ui: &mut egui::Ui, page: &mut usize, total: usize) -> bool {
     let mut changed = false;
@@ -29,6 +30,8 @@ impl App {
             from: self.date_from.clone(),
             to: self.date_to.clone(),
             restore_only: true,
+            task_id: self.restore_task.clone(),
+            ..Default::default()
         };
         match self.store.run_page(&q, self.restore_page) {
             Ok((rows, n)) => {
@@ -49,129 +52,170 @@ impl App {
         self.sources.push_str(&p.to_string_lossy());
     }
     pub(super) fn edit_schedule(&mut self, ui: &mut egui::Ui) {
-        egui::CollapsingHeader::new("예약")
-            .default_open(true)
-            .show(ui, |ui| {
-                let mut kind = self.editor.schedule["kind"]
-                    .as_str()
-                    .unwrap_or("manual")
-                    .to_string();
-                option(
-                    ui,
-                    "예약 종류",
-                    &mut kind,
-                    &[
-                        ("manual", "수동"),
-                        ("once", "한 번"),
-                        ("interval", "간격"),
-                        ("daily", "매일"),
-                        ("weekly", "매주"),
-                        ("monthly", "매월"),
-                        ("yearly", "매년"),
-                    ],
-                );
-                self.editor.schedule["kind"] = json!(kind);
-                match kind.as_str() {
-                    "once" => valtext(
-                        ui,
-                        "일시 (예: 2026-11-08T21:00:00+09:00)",
-                        &mut self.editor.schedule,
-                        "at",
-                    ),
-                    "interval" => {
-                        let mut n = self.editor.schedule["minutes"].as_u64().unwrap_or(60);
-                        ui.add(
-                            egui::DragValue::new(&mut n)
-                                .range(1..=525600)
-                                .prefix("분 간격 "),
-                        );
-                        self.editor.schedule["minutes"] = json!(n);
-                        let mut window = self.editor.schedule.get("startTime").is_some();
-                        if ui
-                            .checkbox(&mut window, "매일 정해진 시간대 안에서만 실행")
-                            .changed()
-                        {
-                            if window {
-                                self.editor.schedule["startTime"] = json!("09:00");
-                                self.editor.schedule["endTime"] = json!("18:00");
-                            } else if let Some(map) = self.editor.schedule.as_object_mut() {
-                                map.remove("startTime");
-                                map.remove("endTime");
-                            }
-                        }
-                        if window {
-                            valtext(ui, "시작 HH:mm", &mut self.editor.schedule, "startTime");
-                            valtext(
-                                ui,
-                                "종료 HH:mm (시작보다 늦어야 함)",
-                                &mut self.editor.schedule,
-                                "endTime",
-                            );
-                        } else {
-                            ui.label(
-                                "구형 간격과 동일하게 실행 후 경과 시간을 기준으로 계산합니다.",
-                            );
-                        }
-                    }
-                    "manual" => {}
-                    _ => {
-                        if self.editor.schedule.get("time").is_none() {
-                            self.editor.schedule["time"] = json!("21:00");
-                        }
-                        valtext(ui, "시각 HH:mm", &mut self.editor.schedule, "time");
-                        if kind == "weekly" {
-                            weekday_picker(ui, &mut self.editor.schedule);
-                        }
-                        if kind == "monthly" || kind == "yearly" {
-                            let mut n = self.editor.schedule["day"].as_u64().unwrap_or(1);
-                            ui.add(egui::DragValue::new(&mut n).range(1..=31).prefix("일 "));
-                            self.editor.schedule["day"] = json!(n);
-                            ui.label("해당 날짜가 없는 달은 건너뜁니다.");
-                        }
-                        if kind == "yearly" {
-                            let mut n = self.editor.schedule["month"].as_u64().unwrap_or(1);
-                            ui.add(egui::DragValue::new(&mut n).range(1..=12).prefix("월 "));
-                            self.editor.schedule["month"] = json!(n);
-                        }
-                    }
+        ui.label(egui::RichText::new("빠른 설정").size(12.).color(MUTED));
+        ui.horizontal_wrapped(|ui| {
+            for (label, preset) in [
+                (
+                    "업무시간 매시간 (평일 09~18시)",
+                    json!({"kind":"interval","minutes":60,"startTime":"09:00","endTime":"18:00","days":[1,2,3,4,5]}),
+                ),
+                ("매일 밤 21시", json!({"kind":"daily","time":"21:00"})),
+                ("평일 퇴근 후 19시", json!({"kind":"daily","time":"19:00","days":[1,2,3,4,5]})),
+                ("매주 금요일 18시", json!({"kind":"weekly","time":"18:00","days":[5]})),
+                ("수동으로만", json!({"kind":"manual"})),
+            ] {
+                if ui.add(crate::design::secondary(label)).clicked() {
+                    self.editor.schedule = preset;
+                    self.editor.enabled = self.editor.schedule["kind"] != "manual";
                 }
-                let windowed =
-                    kind == "interval" && self.editor.schedule.get("startTime").is_some();
-                if kind == "daily" || windowed {
-                    let mut limit = self.editor.schedule.get("days").is_some();
-                    if ui
-                        .checkbox(&mut limit, "요일 지정 (예: 월~금 업무일만)")
-                        .changed()
+            }
+        });
+        ui.add_space(8.);
+        let mut kind = self.editor.schedule["kind"]
+            .as_str()
+            .unwrap_or("manual")
+            .to_string();
+        let before = kind.clone();
+        option(
+            ui,
+            "반복 방식",
+            &mut kind,
+            &[
+                ("manual", "수동 (예약 안 함)"),
+                ("interval", "일정 간격 (예: 매시간)"),
+                ("daily", "매일"),
+                ("weekly", "매주"),
+                ("monthly", "매월"),
+                ("yearly", "매년"),
+                ("once", "한 번만"),
+            ],
+        );
+        if kind != before {
+            // Start each kind from sensible defaults instead of leftover fields.
+            self.editor.schedule = match kind.as_str() {
+                "interval" => {
+                    json!({"kind":"interval","minutes":60,"startTime":"09:00","endTime":"18:00"})
+                }
+                "weekly" => json!({"kind":"weekly","time":"21:00","days":[1]}),
+                "monthly" => json!({"kind":"monthly","time":"21:00","day":1}),
+                "yearly" => json!({"kind":"yearly","time":"21:00","month":1,"day":1}),
+                "once" => {
+                    json!({"kind":"once","at":(chrono::Local::now() + chrono::Duration::hours(1)).format("%Y-%m-%dT%H:00:00%:z").to_string()})
+                }
+                "daily" => json!({"kind":"daily","time":"21:00"}),
+                _ => json!({"kind":"manual"}),
+            };
+        }
+        let s = &mut self.editor.schedule;
+        match kind.as_str() {
+            "manual" => {
+                ui.label(
+                    egui::RichText::new("작업 목록의 '지금 백업'으로만 실행합니다.")
+                        .size(12.)
+                        .color(MUTED),
+                );
+            }
+            "once" => once_picker(ui, s),
+            "interval" => {
+                ui.horizontal_wrapped(|ui| {
+                    let mut n = s["minutes"].as_u64().unwrap_or(60);
+                    ui.label("간격");
+                    ui.add(egui::DragValue::new(&mut n).range(1..=525600).suffix(" 분"));
+                    for (m, label) in [(30, "30분"), (60, "1시간"), (120, "2시간"), (240, "4시간")]
                     {
-                        if limit {
-                            self.editor.schedule["days"] = json!([1, 2, 3, 4, 5]);
-                        } else if let Some(map) = self.editor.schedule.as_object_mut() {
-                            map.remove("days");
+                        if ui.selectable_label(n == m, label).clicked() {
+                            n = m;
                         }
                     }
-                    if limit {
-                        weekday_picker(ui, &mut self.editor.schedule);
-                    }
-                } else if kind != "weekly" {
-                    if let Some(map) = self.editor.schedule.as_object_mut() {
+                    s["minutes"] = json!(n);
+                });
+                let mut window = s.get("startTime").is_some();
+                if ui
+                    .checkbox(&mut window, "정해진 시간대 안에서만 실행 (권장)")
+                    .changed()
+                {
+                    if window {
+                        s["startTime"] = json!("09:00");
+                        s["endTime"] = json!("18:00");
+                    } else if let Some(map) = s.as_object_mut() {
+                        map.remove("startTime");
+                        map.remove("endTime");
                         map.remove("days");
                     }
                 }
-                if kind != "manual" && kind != "once" {
-                    let mut missed = self.editor.schedule["missed"]
-                        .as_str()
-                        .unwrap_or("run")
-                        .to_string();
+                if window {
+                    ui.horizontal_wrapped(|ui| {
+                        time_picker(ui, "시작", s, "startTime");
+                        ui.add_space(12.);
+                        time_picker(ui, "마지막 실행", s, "endTime");
+                    });
+                    ui.label(
+                        egui::RichText::new("시작 시각부터 간격마다 실행하며, 마지막 실행 시각도 포함합니다. 예: 09:18~18:18 · 1시간 → 하루 10회")
+                            .size(12.)
+                            .color(MUTED),
+                    );
+                } else {
+                    ui.label(
+                        egui::RichText::new("직전 실행 시각부터 간격을 계산합니다 (구형 방식).")
+                            .size(12.)
+                            .color(MUTED),
+                    );
+                }
+            }
+            _ => {
+                time_picker(ui, "실행 시각", s, "time");
+                if kind == "weekly" {
+                    weekday_picker(ui, s);
+                }
+                if kind == "monthly" || kind == "yearly" {
+                    ui.horizontal(|ui| {
+                        if kind == "yearly" {
+                            let mut m = s["month"].as_u64().unwrap_or(1);
+                            ui.add(egui::DragValue::new(&mut m).range(1..=12).suffix(" 월"));
+                            s["month"] = json!(m);
+                        }
+                        let mut d = s["day"].as_u64().unwrap_or(1);
+                        ui.add(egui::DragValue::new(&mut d).range(1..=31).suffix(" 일"));
+                        s["day"] = json!(d);
+                    });
+                    ui.label(
+                        egui::RichText::new("해당 날짜가 없는 달(예: 31일)은 건너뜁니다.")
+                            .size(12.)
+                            .color(MUTED),
+                    );
+                }
+            }
+        }
+        let windowed = kind == "interval" && s.get("startTime").is_some();
+        if kind == "daily" || windowed {
+            let mut limit = s.get("days").is_some();
+            if ui.checkbox(&mut limit, "요일 지정").changed() {
+                if limit {
+                    s["days"] = json!([1, 2, 3, 4, 5]);
+                } else if let Some(map) = s.as_object_mut() {
+                    map.remove("days");
+                }
+            }
+            if limit {
+                weekday_picker(ui, s);
+            }
+        }
+        if kind != "manual" && kind != "once" {
+            ui.add_space(6.);
+            egui::CollapsingHeader::new("놓친 예약 · 제외 날짜")
+                .default_open(s["missed"] == "skip" || !self.skip_dates.trim().is_empty())
+                .show(ui, |ui| {
+                    let mut missed = s["missed"].as_str().unwrap_or("run").to_string();
                     option(
                         ui,
-                        "놓친 예약 (PC 꺼짐·절전·앞 작업 지연)",
+                        "PC가 꺼져 있었거나 앞 작업이 길어 시각을 놓치면",
                         &mut missed,
                         &[
-                            ("run", "늦게라도 한 번 실행"),
+                            ("run", "켜지는 즉시 한 번 실행"),
                             ("skip", "10분 넘게 지났으면 건너뛰고 기록"),
                         ],
                     );
-                    self.editor.schedule["missed"] = json!(missed);
+                    s["missed"] = json!(missed);
                     if kind != "interval" || windowed {
                         ui.label("제외 날짜 (공휴일 등) · 한 줄에 YYYY-MM-DD");
                         ui.add(
@@ -180,8 +224,8 @@ impl App {
                                 .hint_text("2027-01-01"),
                         );
                     }
-                }
-            });
+                });
+        }
     }
     pub(super) fn edit_retention(&mut self, ui: &mut egui::Ui) {
         egui::CollapsingHeader::new("보관 정책").show(ui, |ui| {
@@ -290,6 +334,64 @@ impl App {
         if let Some(i)=remove{self.editor.events.remove(i);}
         if ui.add(crate::design::secondary("이벤트 추가")).clicked(){self.editor.events.push(json!({"kind":"execute","stage":"pre","executable":"","args":[],"timeoutMs":30000,"onFailure":"abort"}));}
     });
+    }
+}
+/// Hour/minute picker bound to an "HH:MM" field.
+fn time_picker(ui: &mut egui::Ui, label: &str, schedule: &mut Value, key: &str) {
+    let (mut h, mut m) = schedule[key]
+        .as_str()
+        .and_then(|t| chrono::NaiveTime::parse_from_str(t, "%H:%M").ok())
+        .map(|t| {
+            use chrono::Timelike;
+            (t.hour(), t.minute())
+        })
+        .unwrap_or((21, 0));
+    ui.horizontal(|ui| {
+        ui.label(label);
+        ui.add(egui::DragValue::new(&mut h).range(0..=23).suffix(" 시"));
+        ui.add(egui::DragValue::new(&mut m).range(0..=59).suffix(" 분"));
+    });
+    schedule[key] = json!(format!("{h:02}:{m:02}"));
+}
+/// Date and time picker for a one-time schedule (stored as RFC 3339 with local offset).
+fn once_picker(ui: &mut egui::Ui, schedule: &mut Value) {
+    use chrono::{Datelike, TimeZone, Timelike};
+    let current = chrono::DateTime::parse_from_rfc3339(schedule["at"].as_str().unwrap_or(""))
+        .map(|d| d.with_timezone(&chrono::Local))
+        .unwrap_or_else(|_| chrono::Local::now() + chrono::Duration::hours(1));
+    let (mut y, mut mo, mut d) = (current.year(), current.month(), current.day());
+    let (mut h, mut mi) = (current.hour(), current.minute());
+    ui.horizontal_wrapped(|ui| {
+        ui.label("날짜");
+        ui.add(
+            egui::DragValue::new(&mut y)
+                .range(2020..=2100)
+                .suffix(" 년"),
+        );
+        ui.add(egui::DragValue::new(&mut mo).range(1..=12).suffix(" 월"));
+        ui.add(egui::DragValue::new(&mut d).range(1..=31).suffix(" 일"));
+        ui.add_space(12.);
+        ui.label("시각");
+        ui.add(egui::DragValue::new(&mut h).range(0..=23).suffix(" 시"));
+        ui.add(egui::DragValue::new(&mut mi).range(0..=59).suffix(" 분"));
+    });
+    let mut date = None;
+    let mut day = d;
+    while date.is_none() && day > 0 {
+        date = chrono::NaiveDate::from_ymd_opt(y, mo, day);
+        day -= 1;
+    }
+    if let Some(at) = date
+        .and_then(|date| date.and_hms_opt(h, mi, 0))
+        .and_then(|t| chrono::Local.from_local_datetime(&t).earliest())
+    {
+        schedule["at"] = json!(at.to_rfc3339());
+        if at < chrono::Local::now() {
+            ui.colored_label(
+                egui::Color32::from_rgb(189, 71, 80),
+                "이미 지난 시각입니다. 저장해도 실행되지 않습니다.",
+            );
+        }
     }
 }
 fn weekday_picker(ui: &mut egui::Ui, schedule: &mut Value) {

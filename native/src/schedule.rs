@@ -143,3 +143,102 @@ pub const MISSED_GRACE_MINUTES: i64 = 10;
 pub fn skip_missed(s: &Value, due: DateTime<Utc>, now: DateTime<Utc>) -> bool {
     s["missed"].as_str() == Some("skip") && now - due > Duration::minutes(MISSED_GRACE_MINUTES)
 }
+
+fn weekday_text(days: &[u64]) -> String {
+    let mut d: Vec<u64> = days.to_vec();
+    d.sort_unstable();
+    d.dedup();
+    match d.as_slice() {
+        [] | [0, 1, 2, 3, 4, 5, 6] => "매일".into(),
+        [1, 2, 3, 4, 5] => "평일".into(),
+        [0, 6] => "주말".into(),
+        _ => d
+            .iter()
+            .filter_map(|n| ["일", "월", "화", "수", "목", "금", "토"].get(*n as usize))
+            .copied()
+            .collect::<Vec<_>>()
+            .join("·"),
+    }
+}
+/// Plain-language summary of a schedule for lists and previews, e.g.
+/// "평일 09:18~18:18 · 60분마다".
+pub fn describe(s: &Value) -> String {
+    let days: Option<Vec<u64>> = s["days"]
+        .as_array()
+        .map(|a| a.iter().filter_map(|v| v.as_u64()).collect());
+    let time = s["time"].as_str().unwrap_or("21:00");
+    let minutes = s["minutes"].as_u64().unwrap_or(0);
+    let every = if minutes > 0 && minutes % 1440 == 0 {
+        format!("{}일마다", minutes / 1440)
+    } else if minutes >= 60 && minutes % 60 == 0 {
+        if minutes == 60 {
+            "1시간마다".into()
+        } else {
+            format!("{}시간마다", minutes / 60)
+        }
+    } else {
+        format!("{minutes}분마다")
+    };
+    let mut text = match s["kind"].as_str().unwrap_or("manual") {
+        "manual" => return "수동 실행".into(),
+        "once" => match DateTime::parse_from_rfc3339(s["at"].as_str().unwrap_or("")) {
+            Ok(at) => format!(
+                "한 번 · {}",
+                at.with_timezone(&Local).format("%Y-%m-%d %H:%M")
+            ),
+            Err(_) => "한 번 · 일시 미지정".into(),
+        },
+        "interval" => match (s["startTime"].as_str(), s["endTime"].as_str()) {
+            (Some(a), Some(b)) => format!(
+                "{} {a}~{b} · {every}",
+                weekday_text(days.as_deref().unwrap_or(&[]))
+            ),
+            _ => format!("{every} (직전 실행 기준)"),
+        },
+        "daily" => format!("{} {time}", weekday_text(days.as_deref().unwrap_or(&[]))),
+        "weekly" => format!(
+            "매주 {} {time}",
+            match days.as_deref() {
+                Some(d) if !d.is_empty() => weekday_text(d),
+                _ => "요일 미지정".into(),
+            }
+        ),
+        "monthly" => format!("매월 {}일 {time}", s["day"].as_u64().unwrap_or(1)),
+        "yearly" => format!(
+            "매년 {}월 {}일 {time}",
+            s["month"].as_u64().unwrap_or(1),
+            s["day"].as_u64().unwrap_or(1)
+        ),
+        other => other.to_string(),
+    };
+    if let Some(n) = s["skipDates"]
+        .as_array()
+        .map(|a| a.len())
+        .filter(|n| *n > 0)
+    {
+        text.push_str(&format!(" · 제외일 {n}개"));
+    }
+    if s["missed"].as_str() == Some("skip") {
+        text.push_str(" · 놓치면 건너뜀");
+    }
+    text
+}
+/// The next `count` run times after `after` (empty for manual/finished schedules).
+pub fn upcoming(s: &Value, after: DateTime<Utc>, count: usize) -> Result<Vec<DateTime<Utc>>> {
+    let mut out = vec![];
+    let mut at = after;
+    for _ in 0..count {
+        match next(s, at)? {
+            Some(n) => {
+                let t = DateTime::parse_from_rfc3339(&n)?.with_timezone(&Utc);
+                out.push(t);
+                at = t;
+            }
+            None => break,
+        }
+        if s["kind"] == "interval" && s.get("startTime").is_none() {
+            break;
+        }
+    }
+    Ok(out)
+}

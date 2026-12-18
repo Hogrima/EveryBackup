@@ -722,3 +722,44 @@ fn file_written_during_the_copy_is_kept_not_skipped() {
         24 * 1024 * 1024
     );
 }
+
+#[test]
+fn schedule_descriptions_read_naturally() {
+    use schedule::describe;
+    assert_eq!(describe(&json!({"kind":"manual"})), "수동 실행");
+    assert_eq!(
+        describe(
+            &json!({"kind":"interval","minutes":60,"startTime":"09:18","endTime":"18:18","days":[5,1,2,3,4]})
+        ),
+        "평일 09:18~18:18 · 1시간마다"
+    );
+    assert_eq!(
+        describe(&json!({"kind":"interval","minutes":90})),
+        "90분마다 (직전 실행 기준)"
+    );
+    assert_eq!(
+        describe(&json!({"kind":"daily","time":"21:18"})),
+        "매일 21:18"
+    );
+    assert_eq!(
+        describe(&json!({"kind":"weekly","time":"18:00","days":[1,3,5],"missed":"skip"})),
+        "매주 월·수·금 18:00 · 놓치면 건너뜀"
+    );
+    assert_eq!(
+        describe(&json!({"kind":"daily","time":"20:00","days":[0,6],"skipDates":["2027-01-01"]})),
+        "주말 20:00 · 제외일 1개"
+    );
+    assert_eq!(
+        describe(&json!({"kind":"monthly","time":"21:00","day":15})),
+        "매월 15일 21:00"
+    );
+    let s = json!({"kind":"interval","minutes":60,"startTime":"09:18","endTime":"18:18","days":[1,2,3,4,5]});
+    let next = schedule::upcoming(&s, chrono::Utc::now(), 3).unwrap();
+    assert_eq!(next.len(), 3);
+    assert!(next.windows(2).all(|w| w[0] < w[1]));
+    assert!(
+        schedule::upcoming(&json!({"kind":"manual"}), chrono::Utc::now(), 3)
+            .unwrap()
+            .is_empty()
+    );
+}

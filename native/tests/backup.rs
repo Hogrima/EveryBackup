@@ -461,6 +461,7 @@ fn sqlite_pages_filter_and_reach_older_restore_points() {
         from: "2026-01-05".into(),
         to: "2026-01-06".into(),
         restore_only: true,
+        ..Default::default()
     };
     assert_eq!(store.run_page(&q, 0).unwrap().1, 153);
     assert!(store

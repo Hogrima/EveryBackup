@@ -35,16 +35,21 @@ impl App {
                     ui.label(egui::RichText::new("워크스페이스").size(11.).color(MUTED));
                     ui.add_space(8.);
                 }
+                // The editor (page 1) belongs to "백업 작업"; it is opened from a task.
                 for (page, label, ic) in [
-                    (0, "대시보드", Icon::Grid),
-                    (1, "작업 설정", Icon::Folder),
-                    (2, "복원 센터", Icon::Restore),
+                    (0, "백업 작업", Icon::Grid),
+                    (6, "실행 기록", Icon::Clock),
+                    (2, "복원", Icon::Restore),
                     (5, "보관 관리", Icon::Archive),
                     (4, "기존 자료 탐색", Icon::Search),
                     (3, "환경설정", Icon::Settings),
                 ] {
-                    if navigation(ui, label, ic, self.page == page) {
-                        self.page = page;
+                    let current = self.page == page || (page == 0 && self.page == 1);
+                    if navigation(ui, label, ic, current) && self.page != page {
+                        if page == 6 {
+                            self.refresh_history();
+                        }
+                        self.go(page);
                     }
                     ui.add_space(3.);
                 }
@@ -52,9 +57,12 @@ impl App {
                     ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
                         if !compact {
                             ui.label(
-                                egui::RichText::new("Rust Native · v2.0 개발 빌드")
-                                    .size(11.)
-                                    .color(MUTED),
+                                egui::RichText::new(format!(
+                                    "Rust Native · v{}",
+                                    env!("CARGO_PKG_VERSION")
+                                ))
+                                .size(11.)
+                                .color(MUTED),
                             );
                         }
                         let exit = egui::Button::new(
@@ -103,7 +111,7 @@ impl App {
                                             egui::RichText::new(if self.faulted {
                                                 "실행기 확인 필요"
                                             } else if self.runtime.is_busy() {
-                                                "작업 진행 중"
+                                                "백업 진행 중"
                                             } else {
                                                 "예약 실행 대기"
                                             })
@@ -116,16 +124,47 @@ impl App {
                     });
                 }
             });
-        let (title, subtitle) = match self.page {
-            0 => ("대시보드", "백업 현황과 다음 일정을 한눈에 확인하세요."),
-            1 => (
-                "백업 작업 설정",
-                "무엇을, 어디에, 언제 보관할지 설정하세요.",
+        let editing = if self.tasks.iter().any(|t| t.id == self.editor.id) {
+            format!("작업 편집 · {}", self.editor.name)
+        } else {
+            "새 백업 작업".to_string()
+        };
+        let (crumb, title, subtitle): (&str, &str, &str) = match self.page {
+            0 => (
+                "백업 작업",
+                "백업 작업",
+                "작업 상태와 다음 일정을 확인하고 바로 실행·복원하세요.",
             ),
-            2 => ("복원 센터", "필요한 시점의 파일을 새 폴더로 복원하세요."),
-            3 => ("환경설정", "자동 실행과 백그라운드 동작을 설정하세요."),
-            4 => ("기존 자료 탐색", "기존 백업의 이름과 형식을 확인하세요."),
-            _ => ("보관 관리", "보존할 시점과 격리할 백업을 확인하세요."),
+            1 => (
+                "백업 작업  /  편집",
+                &editing,
+                "무엇을 · 어디에 · 언제 보관할지 단계별로 설정하세요. Ctrl+S로 저장합니다.",
+            ),
+            2 => (
+                "복원",
+                "복원",
+                "복원 지점을 고르면 필요한 내용과 복원 위치를 안내합니다.",
+            ),
+            3 => (
+                "환경설정",
+                "환경설정",
+                "자동 실행, 7-Zip, 데이터 위치를 설정하세요.",
+            ),
+            4 => (
+                "기존 자료 탐색",
+                "기존 자료 탐색",
+                "기존 백업 폴더의 이름과 형식을 확인하세요.",
+            ),
+            5 => (
+                "보관 관리",
+                "보관 관리",
+                "작업별 보관 정책, 격리 계획, 고정 시점을 관리하세요.",
+            ),
+            _ => (
+                "실행 기록",
+                "실행 기록",
+                "작업·결과·기간으로 실행 결과를 찾아보세요.",
+            ),
         };
         let header = egui::TopBottomPanel::top("page_header")
             .frame(
@@ -135,12 +174,17 @@ impl App {
             )
             .show(ctx, |ui| {
                 ui.label(
-                    egui::RichText::new(format!("내 컴퓨터  /  {title}"))
+                    egui::RichText::new(format!("에브리백업  /  {crumb}"))
                         .size(11.)
                         .color(MUTED),
                 );
                 ui.horizontal(|ui| {
-                    let action = if ui.available_width() < 550. {
+                    // Only the task list offers "new task" in the header; other pages keep
+                    // their own primary action.
+                    let show_new = self.page == 0;
+                    let action = if !show_new {
+                        0.
+                    } else if ui.available_width() < 550. {
                         102.
                     } else {
                         145.
@@ -156,16 +200,18 @@ impl App {
                             ui.label(egui::RichText::new(subtitle).size(13.).color(MUTED));
                         },
                     );
-                    if ui
-                        .add_sized(
-                            egui::vec2(action, 38.),
-                            primary(if compact {
-                                "+ 새 작업"
-                            } else {
-                                "+ 새 백업 작업"
-                            }),
-                        )
-                        .clicked()
+                    if show_new
+                        && ui
+                            .add_sized(
+                                egui::vec2(action, 38.),
+                                primary(if compact {
+                                    "+ 새 작업"
+                                } else {
+                                    "+ 새 백업 작업"
+                                }),
+                            )
+                            .on_hover_text("Ctrl+N")
+                            .clicked()
                     {
                         self.edit(Task::default());
                     }
@@ -234,6 +280,7 @@ impl App {
                             3 => self.page_settings(ui),
                             4 => self.page_catalog(ui),
                             5 => self.page_retention(ui),
+                            6 => self.page_history(ui),
                             _ => {}
                         }
                     });
@@ -247,5 +294,43 @@ impl App {
                 #[cfg(not(feature = "ui-audit"))]
                 let _ = scroll;
             });
+        if let Some(target) = self.pending_page {
+            let mut choice = None;
+            egui::Modal::new(egui::Id::new("unsaved")).show(ctx, |ui| {
+                ui.set_width(380.);
+                ui.label(design::title("저장하지 않은 변경이 있습니다", 18.));
+                ui.label(
+                    egui::RichText::new("이 화면을 떠나면 편집 중인 내용이 사라집니다.")
+                        .color(MUTED),
+                );
+                ui.add_space(10.);
+                ui.horizontal(|ui| {
+                    if ui.add(primary("저장하고 이동")).clicked() {
+                        choice = Some(0);
+                    }
+                    if ui.add(danger("저장하지 않고 이동")).clicked() {
+                        choice = Some(1);
+                    }
+                    if ui.add(secondary("계속 편집")).clicked() {
+                        choice = Some(2);
+                    }
+                });
+            });
+            match choice {
+                Some(0) => {
+                    self.pending_page = None;
+                    if self.save_from_editor() {
+                        self.page = target;
+                    }
+                }
+                Some(1) => {
+                    self.pending_page = None;
+                    self.editor_original = self.editor_snapshot();
+                    self.page = target;
+                }
+                Some(_) => self.pending_page = None,
+                None => {}
+            }
+        }
     }
 }

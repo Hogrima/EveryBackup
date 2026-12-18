@@ -4,7 +4,7 @@ The new native GUI, scheduler, SQLite store and file backup/restore engine are i
 
 This is a **2.0.0 development build**, not a feature-equivalent certified replacement of the Electron release. See [Korean documentation](README.ko.md) for naming rules, migration instructions, verified behavior and remaining limitations. Previous Electron documentation is preserved in [docs/legacy](docs/legacy/README.en.md).
 
-New artifacts: `target/release/everybackup-native.exe`, `release/EveryBackup-Rust-Setup-2.0.0-dev-x64.exe`.
+New artifacts: `target/release/everybackup-native.exe`, `release/EveryBackup-Rust-Setup-2.0.1-x64.exe`.
 
 ```powershell
 node scripts/native.cjs test

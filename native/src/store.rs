@@ -6,12 +6,17 @@ pub struct Store {
     pub connection: Connection,
     pub root: PathBuf,
 }
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct RunQuery {
     pub text: String,
     pub from: String,
     pub to: String,
     pub restore_only: bool,
+    /// Exact task id ("" = all tasks).
+    pub task_id: String,
+    /// "" = all, "problem" = failed/cancelled/interrupted/missed or succeeded with
+    /// warnings, otherwise an exact status.
+    pub status: String,
 }
 pub const PAGE_SIZE: usize = 50;
 impl Store {
@@ -58,14 +63,14 @@ impl Store {
         if !q.from.is_empty() && !q.to.is_empty() && q.from > q.to {
             bail!("검색 기간이 거꾸로입니다.")
         }
-        let clause=" FROM runs WHERE instr(lower(json_extract(json,'$.taskName')),lower(?1))>0 AND (?2='' OR date(started_at,'localtime')>=?2) AND (?3='' OR date(started_at,'localtime')<=?3) AND (?4=0 OR (status='succeeded' AND json_extract(json,'$.manifestPath') IS NOT NULL))";
+        let clause=" FROM runs WHERE instr(lower(json_extract(json,'$.taskName')),lower(?1))>0 AND (?2='' OR date(started_at,'localtime')>=?2) AND (?3='' OR date(started_at,'localtime')<=?3) AND (?4=0 OR (status='succeeded' AND json_extract(json,'$.manifestPath') IS NOT NULL)) AND (?5='' OR task_id=?5) AND (?6='' OR (?6='problem' AND (status IN ('failed','cancelled','interrupted','missed') OR (status='succeeded' AND coalesce(json_extract(json,'$.warnings'),0)>0))) OR status=?6)";
         let total: i64 = self.connection.query_row(
             &format!("SELECT count(*){clause}"),
-            params![q.text, q.from, q.to, q.restore_only],
+            params![q.text, q.from, q.to, q.restore_only, q.task_id, q.status],
             |r| r.get(0),
         )?;
         let mut stmt = self.connection.prepare(&format!(
-            "SELECT json{clause} ORDER BY julianday(started_at) DESC,id DESC LIMIT ?5 OFFSET ?6"
+            "SELECT json{clause} ORDER BY julianday(started_at) DESC,id DESC LIMIT ?7 OFFSET ?8"
         ))?;
         let rows = stmt.query_map(
             params![
@@ -73,6 +78,8 @@ impl Store {
                 q.from,
                 q.to,
                 q.restore_only,
+                q.task_id,
+                q.status,
                 PAGE_SIZE as i64,
                 page.saturating_mul(PAGE_SIZE).min(i64::MAX as usize) as i64
             ],
@@ -204,6 +211,15 @@ impl Store {
         crate::secret::unprotect(
             &blob.ok_or_else(|| anyhow::anyhow!("저장된 압축 비밀번호가 없습니다."))?,
         )
+    }
+    /// (succeeded without warnings, succeeded with warnings, failed/cancelled/missed)
+    /// since the given time.
+    pub fn outcome_counts(&self, since: &str) -> Result<(u64, u64, u64)> {
+        Ok(self.connection.query_row(
+            "SELECT coalesce(sum(status='succeeded' AND coalesce(json_extract(json,'$.warnings'),0)=0),0), coalesce(sum(status='succeeded' AND coalesce(json_extract(json,'$.warnings'),0)>0),0), coalesce(sum(status IN ('failed','cancelled','interrupted','missed')),0) FROM runs WHERE julianday(started_at)>=julianday(?1)",
+            [since],
+            |r| Ok((r.get::<_, i64>(0)? as u64, r.get::<_, i64>(1)? as u64, r.get::<_, i64>(2)? as u64)),
+        )?)
     }
     /// Latest run per task (for dashboard cards), one query.
     pub fn last_runs(&self) -> Result<std::collections::HashMap<String, Run>> {

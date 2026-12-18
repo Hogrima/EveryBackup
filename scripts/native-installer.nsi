@@ -1,7 +1,10 @@
 ﻿Unicode true
 !include "MUI2.nsh"
-Name "에브리백업 Rust 개발 빌드"
-OutFile "${__FILEDIR__}\..\release\EveryBackup-Rust-Setup-2.0.0-dev-x64.exe"
+!ifndef VERSION
+ !define VERSION "0.0.0"
+!endif
+Name "에브리백업 ${VERSION}"
+OutFile "${__FILEDIR__}\..\release\EveryBackup-Rust-Setup-${VERSION}-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\EveryBackupRust"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -22,9 +25,9 @@ Section "에브리백업 Rust"
  CreateShortcut "$DESKTOP\에브리백업 Rust.lnk" "$INSTDIR\EveryBackup.exe"
  CreateDirectory "$SMPROGRAMS\에브리백업 Rust"
  CreateShortcut "$SMPROGRAMS\에브리백업 Rust\에브리백업.lnk" "$INSTDIR\EveryBackup.exe"
- WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\EveryBackupRust" "DisplayName" "에브리백업 Rust 개발 빌드"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\EveryBackupRust" "DisplayName" "에브리백업 Rust"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\EveryBackupRust" "UninstallString" '"$INSTDIR\Uninstall.exe"'
- WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\EveryBackupRust" "DisplayVersion" "2.0.0-dev"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\EveryBackupRust" "DisplayVersion" "${VERSION}"
 SectionEnd
 Section "Uninstall"
  SetShellVarContext current

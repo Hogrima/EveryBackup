@@ -45,6 +45,7 @@ impl Audit {
                 (1, 1, "paths"),
                 (1, 2, "schedule"),
                 (1, 3, "advanced"),
+                (6, 0, "history"),
                 (2, 0, "restore"),
                 (3, 0, "settings"),
                 (4, 0, "catalog"),

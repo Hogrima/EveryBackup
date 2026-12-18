@@ -1,6 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use eframe::egui;
-use everybackup_native::{model::*, naming, store::Store};
+use everybackup_native::{
+    model::*,
+    naming,
+    store::{RunQuery, Store},
+};
 use serde_json::{json, Value};
 use std::{collections::HashMap, path::PathBuf, time::Duration};
 #[cfg(feature = "ui-audit")]
@@ -58,6 +62,26 @@ struct App {
     skip_dates: String,
     content_check: String,
     seen_current: Option<String>,
+    /// Run history page (page 6) with its own filters.
+    history_rows: Vec<Run>,
+    history_query: RunQuery,
+    history_view_page: usize,
+    history_view_total: usize,
+    selected_run: Option<String>,
+    /// Restore page: task filter and the selected restore point.
+    restore_task: String,
+    selected_restore: Option<Run>,
+    restore_detail: String,
+    /// Retention page: the task being reviewed.
+    retention_task: String,
+    retention_rows: Vec<Run>,
+    retention_page: usize,
+    retention_total: usize,
+    /// Editor snapshot at open time, for unsaved-change detection.
+    editor_original: String,
+    pending_page: Option<usize>,
+    /// (ok, warnings, problems) in the last 24 hours.
+    outcomes: (u64, u64, u64),
     #[cfg(feature = "ui-audit")]
     audit: Option<audit::Audit>,
 }
@@ -121,12 +145,30 @@ impl App {
             skip_dates: String::new(),
             content_check: content_check_default().join("\n"),
             seen_current: None,
+            history_rows: vec![],
+            history_query: RunQuery::default(),
+            history_view_page: 0,
+            history_view_total: 0,
+            selected_run: None,
+            restore_task: String::new(),
+            selected_restore: None,
+            restore_detail: String::new(),
+            retention_task: String::new(),
+            retention_rows: vec![],
+            retention_page: 0,
+            retention_total: 0,
+            editor_original: String::new(),
+            pending_page: None,
+            outcomes: (0, 0, 0),
             #[cfg(feature = "ui-audit")]
             audit: audit::Audit::new(&store.root),
             store,
         })
         .map(|mut app| {
             app.refresh_summary();
+            app.refresh_history();
+            app.refresh_retention();
+            app.editor_original = app.editor_snapshot();
             app
         })
     }
@@ -140,6 +182,103 @@ impl App {
             Ok(v) => self.last = v,
             Err(e) => self.message = e.to_string(),
         }
+        let since = (chrono::Utc::now() - chrono::Duration::hours(24)).to_rfc3339();
+        if let Ok(v) = self.store.outcome_counts(&since) {
+            self.outcomes = v;
+        }
+    }
+    fn refresh_history(&mut self) {
+        match self
+            .store
+            .run_page(&self.history_query, self.history_view_page)
+        {
+            Ok((rows, n)) => {
+                self.history_rows = rows;
+                self.history_view_total = n;
+            }
+            Err(e) => {
+                self.history_rows.clear();
+                self.history_view_total = 0;
+                self.message = format!("실행 기록 검색: {e}");
+            }
+        }
+    }
+    /// Everything that the editor can change, to detect unsaved edits.
+    fn editor_snapshot(&self) -> String {
+        serde_json::to_string(&json!([
+            self.editor,
+            self.sources,
+            self.excludes,
+            self.skip_dates,
+            self.content_check,
+            self.password.is_empty() && self.password_confirm.is_empty()
+        ]))
+        .unwrap_or_default()
+    }
+    fn editor_dirty(&self) -> bool {
+        self.page == 1 && self.editor_snapshot() != self.editor_original
+    }
+    /// Navigates, asking first when the editor has unsaved changes.
+    fn go(&mut self, page: usize) {
+        if page != 1 && self.editor_dirty() {
+            self.pending_page = Some(page);
+        } else {
+            self.page = page;
+        }
+    }
+    fn open_history(&mut self, task_id: &str, status: &str) {
+        self.history_query = RunQuery {
+            task_id: task_id.into(),
+            status: status.into(),
+            ..Default::default()
+        };
+        self.history_view_page = 0;
+        self.selected_run = None;
+        self.refresh_history();
+        self.go(6);
+    }
+    fn open_restore(&mut self, task_id: &str) {
+        self.restore_task = task_id.into();
+        self.query.clear();
+        self.date_from.clear();
+        self.date_to.clear();
+        self.restore_page = 0;
+        self.selected_restore = None;
+        self.refresh_restore();
+        self.go(2);
+    }
+    fn open_retention(&mut self, task_id: &str) {
+        self.retention_task = task_id.into();
+        self.retention_plan = None;
+        self.retention_page = 0;
+        self.refresh_retention();
+        self.go(5);
+    }
+    fn refresh_retention(&mut self) {
+        if self.retention_task.is_empty() {
+            if let Some(t) = self.tasks.iter().find(|t| t.kind != "dummy") {
+                self.retention_task = t.id.clone();
+            }
+        }
+        let q = RunQuery {
+            task_id: self.retention_task.clone(),
+            restore_only: true,
+            ..Default::default()
+        };
+        match self.store.run_page(&q, self.retention_page) {
+            Ok((rows, n)) => {
+                self.retention_rows = rows;
+                self.retention_total = n;
+            }
+            Err(e) => self.message = e.to_string(),
+        }
+    }
+    fn task_name(&self, id: &str) -> String {
+        self.tasks
+            .iter()
+            .find(|t| t.id == id)
+            .map(|t| t.name.clone())
+            .unwrap_or_else(|| "삭제된 작업".into())
     }
     fn refresh(&mut self) {
         match self.store.tasks() {
@@ -155,6 +294,8 @@ impl App {
         }
         self.refresh_restore();
         self.refresh_summary();
+        self.refresh_history();
+        self.refresh_retention();
         self.retention_plan = None;
     }
     fn edit(&mut self, t: Task) {
@@ -175,6 +316,7 @@ impl App {
         self.editor = t;
         self.page = 1;
         self.editor_tab = 0;
+        self.editor_original = self.editor_snapshot();
     }
     fn start(&mut self, t: Task) {
         if let Err(e) = self.runtime.backup(t) {
@@ -270,6 +412,23 @@ impl eframe::App for App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
             }
         }
+        // Keyboard shortcuts: Ctrl+S save (editor), Ctrl+N new task, F5 refresh.
+        let (save, new, reload) = ctx.input(|i| {
+            (
+                i.modifiers.command && i.key_pressed(egui::Key::S),
+                i.modifiers.command && i.key_pressed(egui::Key::N),
+                i.key_pressed(egui::Key::F5),
+            )
+        });
+        if save && self.page == 1 {
+            self.save_from_editor();
+        }
+        if new && self.page != 1 {
+            self.edit(Task::default());
+        }
+        if reload {
+            self.refresh();
+        }
         let status = self.runtime.snapshot();
         if status.completed != self.seen_completed {
             self.seen_completed = status.completed;
@@ -285,7 +444,7 @@ impl eframe::App for App {
         self.faulted = status.faulted;
         if std::env::args().any(|a| a == "--smoke") {
             self.smoke_frames += 1;
-            self.page = ((self.smoke_frames / 5) % 6) as usize;
+            self.page = ((self.smoke_frames / 5) % 7) as usize;
             #[cfg(windows)]
             if self.smoke_frames == 10 {
                 if let Some(d) = &self.desktop {
@@ -293,7 +452,7 @@ impl eframe::App for App {
                 }
             }
             if self.smoke_frames == 40 {
-                let report = json!({"version":"2.0.0-dev","frames":40,"runtime":"Rust eframe / background controller","profile":self.store.root,"trayOpenCommands":self.controls.opens.load(Ordering::SeqCst),"trayHideCommands":self.controls.hides.load(Ordering::SeqCst)});
+                let report = json!({"version":env!("CARGO_PKG_VERSION"),"frames":40,"runtime":"Rust eframe / background controller","profile":self.store.root,"trayOpenCommands":self.controls.opens.load(Ordering::SeqCst),"trayHideCommands":self.controls.hides.load(Ordering::SeqCst)});
                 let _ = std::fs::write(
                     self.store.root.join("gui-smoke.json"),
                     serde_json::to_vec_pretty(&report).unwrap(),
