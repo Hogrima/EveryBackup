@@ -2,6 +2,8 @@
 
 이 프로젝트의 장기 목표는 Electron Windows 앱 “에브리백업”을 Cobian 수준의 파일 백업 제품으로 완성하는 것이다. 현재 릴리스는 로컬 백업 1.0이며 미지원 기능은 FEATURE_MATRIX에 구분한다. 먼저 README와 docs/ARCHITECTURE.md, FEATURE_MATRIX.md, AI_HANDOFF.md, VERIFICATION.md를 읽는다.
 
+2026-11-07 사용자 요청으로 Rust 네이티브 전환을 진행한다. 활성 Rust 소스는 `native/`, 기존 Electron 소스는 호환 비교용 `src/`다. 현재 전환 범위와 미이전 기능은 `docs/RUST-MIGRATION.md`를 먼저 읽는다. `npm run check`는 Rust 검사이며 GUI 검사는 `npm run smoke:native`다. 기존 Electron을 수정하는 경우 `npm run legacy:check` 및 `npm run legacy:smoke:electron`을 별도로 수행한다. 원본/기존 성공 세트 보존과 테스트 격리 규칙은 두 구현에 동일하게 적용한다.
+
 ## 구현 경계
 
 - Renderer는 파일 시스템/프로세스/자격 증명에 직접 접근하지 않는다. 보안 preload API와 검증된 IPC를 거친다.

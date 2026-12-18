@@ -1,5 +1,7 @@
 # 에브리백업 로컬 1.0 설계
 
+> **Rust 전환(2026-11-07):** 활성 구현은 `native/`이며 새 구조는 [RUST-MIGRATION.md](RUST-MIGRATION.md)를 따른다. 아래 Electron 구조는 호환 비교용 보존 기록이다. Rust는 `ui/main → store/runtime → engine/schedule/retention` 경계로 구성하고 Windows 트레이는 `desktop.rs`에서 분리한다. 백업 엔진은 egui/eframe에 의존하지 않는다.
+
 갱신: 2026-09-11. 실제 구현을 설명한다. 최초의 Cobian 전체 목표와 서비스/원격 확장 설계는 [Foundation 설계 원문](ARCHITECTURE-FOUNDATION.md), [장기 로드맵](COBIAN-ROADMAP.md)에 보존했다. 원문의 “현재”는 초기 개발 시점이며 최신 기능 표시는 [FEATURE_MATRIX.md](FEATURE_MATRIX.md)를 따른다.
 
 ## 실행 구조

@@ -1,0 +1,11 @@
+
+> everybackup@1.0.1 dist:win
+> npm run build && node scripts/package-native.cjs
+
+
+> everybackup@1.0.1 build
+> node scripts/native.cjs build
+
+   Compiling everybackup-native v2.0.0 (C:\Anti\EveryBackup\native)
+    Finished `release` profile [optimized] target(s) in 25.50s
+

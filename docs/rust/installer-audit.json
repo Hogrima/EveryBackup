@@ -1,0 +1,7 @@
+{
+  "status": "passed",
+  "installerSha256": "979e475428776663c618ff65fc3a542544cdc4a8e897d7b542c5ff70053204a9",
+  "nativeSha256": "5b10616464a78391f31c1c4218710037dc53279c50bbf7cd975808233db25255",
+  "embeddedExecutable": "C:\\Anti\\EveryBackup\\.test-data\\rust-installer-final-85f47f1f08ee4fb6a30753e1f057da9f\\EveryBackup.exe",
+  "installed": false
+}
