@@ -74,7 +74,7 @@ Write-Step "SHA-256 확인 완료 ($actual)"
 
 # 5. 7-Zip 안내 (ZIP/7z 압축·비밀번호에 필요)
 $sevenZip = @("$env:ProgramFiles\7-Zip\7z.exe", "${env:ProgramFiles(x86)}\7-Zip\7z.exe") | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
-if (-not $sevenZip) { Write-Note '7-Zip이 없습니다. ZIP/7z 압축과 압축 비밀번호를 쓰려면 7-Zip을 설치하세요 (예: winget install 7zip.7zip).' }
+if (-not $sevenZip) { Write-Note '7-Zip이 없습니다. ZIP/7z 압축과 압축 비밀번호를 쓰려면 7-Zip을 설치하세요 (예: winget install 7zip.7zip --source winget).' }
 
 if ($DownloadOnly) {
     New-Item -ItemType Directory -Force -Path $DownloadOnly | Out-Null
