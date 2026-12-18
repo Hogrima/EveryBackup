@@ -2,7 +2,45 @@
 
 조사 문서 [외장하드 백업 파일 형식](외장하드_백업파일_형식_조사.md)에 맞춘 새 저장 규칙과 Rust/egui 네이티브 구현이다. 새 실행 파일의 UI·스케줄·SQLite 저장·백업/복원 엔진은 Rust이며 Electron/Node.js 런타임 없이 실행한다. Node.js 스크립트는 선택적인 개발/패키징 검사 도구다.
 
-**현재는 2.0.0 개발 빌드다.** 기존 Electron 1.0.1은 소스를 보존했고 `legacy:*` 명령으로 구분했다. 전체 기능 동등성 및 실사용 이전 검증이 끝난 정식 릴리스로 표시하지 않는다.
+**현재 버전은 2.0.1이다.** 기존 Electron 1.0.1은 소스를 보존했고 `legacy:*` 명령으로 구분했다. 전체 기능 동등성 및 실사용 이전 검증이 끝난 정식 릴리스로 표시하지 않는다.
+
+## 빠른 설치 (GitHub)
+
+Windows PowerShell에 아래 한 줄을 붙여 넣으면 GitHub 릴리스에서 최신 설치 파일을 받아 **SHA-256을 확인한 뒤** 설치 프로그램을 엽니다.
+
+```powershell
+$d = Join-Path $env:TEMP 'EveryBackup-installer'; gh release download --repo Hogrima/EveryBackup --pattern install.ps1 --dir $d --clobber; if ($LASTEXITCODE -eq 0) { powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $d 'install.ps1') }
+```
+
+- 저장소가 비공개이므로 [GitHub CLI](https://cli.github.com/)(`winget install GitHub.cli`)로 저장소 접근 권한이 있는 계정에 로그인(`gh auth login`)해 두어야 합니다.
+- 설치 위치: `%LOCALAPPDATA%\Programs\EveryBackupRust` (관리자 권한 불필요). 이전 Rust 버전 위에 덮어 설치되며 설정·백업 기록(`%APPDATA%\EveryBackupRust\data`)은 그대로 유지됩니다.
+- 앱이 실행 중이면 트레이 아이콘의 "앱 종료"로 끈 뒤 설치하라고 안내합니다.
+- ZIP/7z 압축과 압축 비밀번호에는 7-Zip이 필요합니다. 없으면 설치 도우미가 알려 줍니다(`winget install 7zip.7zip`).
+- 코드 서명이 없어 SmartScreen 경고가 나올 수 있습니다. 설치 도우미는 릴리스에 함께 올린 `.sha256`과 다르면 실행하지 않습니다.
+
+설치 도우미 옵션 (`install.ps1` 뒤에 붙입니다):
+
+| 옵션 | 동작 |
+|---|---|
+| `-Version 2.0.1` | 특정 버전 설치 (기본: 최신) |
+| `-Silent` | 설치 화면 없이 설치 |
+| `-Portable` | 설치하지 않고 독립 실행 EXE만 다운로드 폴더에 저장 (`-Destination 폴더`로 위치 지정) |
+
+예: `powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $d 'install.ps1') -Silent`
+
+릴리스 페이지에서 `EveryBackup-Rust-Setup-<버전>-x64.exe`를 직접 받아 실행해도 됩니다.
+
+### 새 버전 게시 (관리자용)
+
+`native/Cargo.toml`의 버전을 올리고 `docs/release-notes/v<버전>.md`를 쓴 뒤:
+
+```powershell
+npm run dist:win
+git push
+npm run release:github
+```
+
+`release:github`는 현재 gh 계정이 저장소 소유자(`Hogrima`)인지, 커밋이 푸시됐는지, 파일 해시가 `.sha256`과 같은지 확인한 다음 `v<버전>` 릴리스를 만들고 설치 파일·독립 EXE·`.sha256`·`install.ps1`을 올립니다. 같은 버전 릴리스가 이미 있으면 덮어쓰지 않습니다.
 
 ## 실행 파일
 

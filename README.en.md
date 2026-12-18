@@ -2,7 +2,17 @@
 
 The new native GUI, scheduler, SQLite store and file backup/restore engine are implemented in Rust. The binary runs without Electron or Node.js. Build/packaging helpers may use Node.js.
 
-This is a **2.0.0 development build**, not a feature-equivalent certified replacement of the Electron release. See [Korean documentation](README.ko.md) for naming rules, migration instructions, verified behavior and remaining limitations. Previous Electron documentation is preserved in [docs/legacy](docs/legacy/README.en.md).
+This is version **2.0.1**, not a feature-equivalent certified replacement of the Electron release. See [Korean documentation](README.ko.md) for naming rules, migration instructions, verified behavior and remaining limitations. Previous Electron documentation is preserved in [docs/legacy](docs/legacy/README.en.md).
+
+## Quick install (GitHub)
+
+Paste into Windows PowerShell. It downloads the latest release installer, **verifies its SHA-256**, then opens the installer.
+
+```powershell
+$d = Join-Path $env:TEMP 'EveryBackup-installer'; gh release download --repo Hogrima/EveryBackup --pattern install.ps1 --dir $d --clobber; if ($LASTEXITCODE -eq 0) { powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $d 'install.ps1') }
+```
+
+The repository is private: sign in with [GitHub CLI](https://cli.github.com/) (`gh auth login`) using an account that can read it. Installs per user into `%LOCALAPPDATA%\Programs\EveryBackupRust` without admin rights; settings and history are kept on upgrade. Options for `install.ps1`: `-Version 2.0.1`, `-Silent`, `-Portable [-Destination <folder>]`. ZIP/7z and archive passwords need 7-Zip. The installer is not code-signed.
 
 New artifacts: `target/release/everybackup-native.exe`, `release/EveryBackup-Rust-Setup-2.0.1-x64.exe`.
 

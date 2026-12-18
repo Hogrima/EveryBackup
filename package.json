@@ -34,7 +34,8 @@
     "legacy:pack:win": "npm run legacy:build && electron-builder --win --dir",
     "legacy:dist:win": "npm run legacy:build && electron-builder --win nsis --x64",
     "legacy:preview:web": "vite --config vite.preview.config.ts --host 127.0.0.1",
-    "smoke:native": "node scripts/smoke-native.cjs"
+    "smoke:native": "node scripts/smoke-native.cjs",
+    "release:github": "node scripts/publish-github-release.cjs"
   },
   "dependencies": {
     "minimatch": "^10.0.3",
