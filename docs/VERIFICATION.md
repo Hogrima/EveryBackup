@@ -4,7 +4,7 @@
 
 | 검사 | 결과 | 경계 |
 |---|---|---|
-| `v2.0.1` 릴리스 | Latest. 자산은 Rust 설치 파일·`.sha256`·`install.ps1` 3개만(처음 올린 독립 EXE 2개는 제거) | 태그는 `rust-native-cobian-compat` 커밋(아직 master 미병합). Electron `v1.0.1` 릴리스는 남아 있음 |
+| `v2.0.1` 릴리스 | Latest. 자산은 Rust 설치 파일·`.sha256`·`install.ps1` 3개만(처음 올린 독립 EXE 2개는 제거) | 태그는 `rust-native-cobian-compat` 커밋(아직 master 미병합). Electron `v1.0.1` 릴리스는 사용자 요청으로 삭제(태그 `v1.0.1` 유지), 릴리스 목록은 v2.0.1 하나 |
 | README 한 줄 명령의 다운로드 단계 | 받은 `install.ps1`이 저장소 파일과 해시 동일, 5.1 구문 오류 0 | `.test-data`에 받음 |
 | `install.ps1 -DownloadOnly` (Windows PowerShell 5.1) | 최신 릴리스 → Rust 설치 파일 다운로드 → SHA-256 일치(37925b…) → 지정 폴더 저장 | 실행/설치는 안 함 |
 | 이전 판 오류 경로 | gh 없이 비공개 저장소 → 로그인 안내와 함께 실패, 같은 파일이 있으면 덮어쓰지 않고 실패 | 해시 불일치는 코드 검토만 |
