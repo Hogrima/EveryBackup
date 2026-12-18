@@ -28,18 +28,6 @@ GitHub 릴리스에는 **최신 Rust 설치 파일 하나만** 올라가며, 이
 $repo = Join-Path $env:USERPROFILE 'EveryBackup'; if (Test-Path -LiteralPath (Join-Path $repo '.git')) { git -C $repo pull --ff-only } else { git clone https://github.com/Hogrima/EveryBackup.git $repo }; if ($LASTEXITCODE -ne 0) { throw 'Git clone/pull 실패: 저장소 권한을 확인하세요.' }; Set-Location -LiteralPath $repo; npm.cmd ci; if ($LASTEXITCODE -ne 0) { throw 'npm ci 실패' }; npm.cmd run dist:win; if ($LASTEXITCODE -ne 0) { throw '빌드 실패' }; $v = [regex]::Match((Get-Content -Raw -LiteralPath 'native\Cargo.toml'), '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value; Start-Process -FilePath (Join-Path $repo "release\EveryBackup-Rust-Setup-$v-x64.exe")
 ```
 
-### 새 버전 게시 (관리자용)
-
-`native/Cargo.toml`의 버전을 올리고 `docs/release-notes/v<버전>.md`를 쓴 뒤:
-
-```powershell
-npm run dist:win
-git push
-npm run release:github
-```
-
-`release:github`는 현재 gh 계정이 저장소 소유자(`Hogrima`)인지, 커밋이 푸시됐는지, 설치 파일 해시가 `.sha256`과 같은지 확인한 다음 `v<버전>` 릴리스(Latest)를 만들고 설치 파일·`.sha256`·`install.ps1`만 올립니다. 이어서 이전 Rust 릴리스를 정리해 GitHub에는 최신 버전만 남깁니다(git 태그는 남겨 언제든 다시 빌드 가능). 같은 버전 릴리스가 이미 있으면 덮어쓰지 않습니다.
-
 ## 실행 파일
 
 - Rust 실행 파일: `target/release/everybackup-native.exe`
