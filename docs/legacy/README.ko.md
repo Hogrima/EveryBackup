@@ -1,5 +1,7 @@
 # 에브리백업 (EveryBackup) 1.0.1
 
+> 이 문서는 이전 Electron 1.0.1 기록입니다. 아래 설치 명령은 더 이상 동작하지 않습니다. 현재 설치 방법은 [루트 README의 빠른 시작](../../README.md#빠른-시작)을 따르세요.
+
 [한국어](README.ko.md) · [English](README.en.md)
 
 Electron 기반 Windows 로컬 파일 백업 앱입니다. 실제 파일 백업·예약·압축·복원·보관에 집중한 로컬 1.0.1 릴리스이며, Cobian의 모든 기능이 완성된 버전은 아닙니다.

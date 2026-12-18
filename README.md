@@ -4,7 +4,7 @@
 
 **현재 버전은 2.0.1이다.** 기존 Electron 1.0.1은 소스를 보존했고 `legacy:*` 명령으로 구분했다. 전체 기능 동등성 및 실사용 이전 검증이 끝난 정식 릴리스로 표시하지 않는다.
 
-## 빠른 설치 (GitHub)
+## 빠른 시작
 
 Windows PowerShell에 아래 한 줄을 붙여 넣으면 GitHub 릴리스에서 최신 설치 파일을 받아 **SHA-256을 확인한 뒤** 설치 프로그램을 엽니다.
 
@@ -19,6 +19,14 @@ $d = Join-Path $env:TEMP 'EveryBackup-installer'; gh release download --repo Hog
 - 코드 서명이 없어 SmartScreen 경고가 나올 수 있습니다. 설치 도우미는 릴리스에 함께 올린 `.sha256`과 다르면 실행하지 않습니다.
 
 GitHub 릴리스에는 **최신 Rust 설치 파일 하나만** 올라가며, 이 명령은 항상 그 최신 버전만 설치합니다(이전 버전·Electron 버전은 설치하지 않음). 설치 화면 없이 설치하려면 마지막에 `-Silent`를 붙입니다.
+
+### 소스에서 직접 빌드해 설치
+
+설치 파일을 직접 만들려면 아래 한 줄을 실행합니다. 저장소를 `%USERPROFILE%\EveryBackup`에 내려받거나 갱신하고, 설치 파일을 빌드한 뒤 실행합니다. Git, Node.js 24 이상, Rust(`winget install Rustlang.Rustup`)와 Rust용 C 빌드 도구가 필요합니다. 저장소 읽기 권한이 있는 계정이어야 합니다.
+
+```powershell
+$repo = Join-Path $env:USERPROFILE 'EveryBackup'; if (Test-Path -LiteralPath (Join-Path $repo '.git')) { git -C $repo pull --ff-only } else { git clone https://github.com/Hogrima/EveryBackup.git $repo }; if ($LASTEXITCODE -ne 0) { throw 'Git clone/pull 실패: 저장소 권한을 확인하세요.' }; Set-Location -LiteralPath $repo; npm.cmd ci; if ($LASTEXITCODE -ne 0) { throw 'npm ci 실패' }; npm.cmd run dist:win; if ($LASTEXITCODE -ne 0) { throw '빌드 실패' }; $v = [regex]::Match((Get-Content -Raw -LiteralPath 'native\Cargo.toml'), '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value; Start-Process -FilePath (Join-Path $repo "release\EveryBackup-Rust-Setup-$v-x64.exe")
+```
 
 ### 새 버전 게시 (관리자용)
 

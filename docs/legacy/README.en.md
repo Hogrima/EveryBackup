@@ -1,5 +1,7 @@
 # EveryBackup 1.0.1
 
+> This is the archived Electron 1.0.1 document. The commands below no longer work; see [Quick start in the root README](../../README.en.md#quick-start).
+
 [한국어](README.ko.md) · [English](README.en.md)
 
 EveryBackup is an Electron-based Windows application for local file backups. The 1.0.1 release focuses on real file backup, scheduling, compression, restore, and retention. It is not a complete implementation of every Cobian feature.

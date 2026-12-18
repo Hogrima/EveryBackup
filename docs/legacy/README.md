@@ -1,5 +1,7 @@
 # EveryBackup
 
+> 이 문서는 이전 Electron 1.0.1 기록입니다. 아래 명령은 더 이상 동작하지 않습니다. 현재 설치 방법은 [루트 README의 빠른 시작](../../README.md#빠른-시작)을 따르세요.
+
 Windows용 로컬 파일 백업 앱입니다.
 
 - [한국어 README](README.ko.md)
