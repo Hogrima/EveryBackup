@@ -1,0 +1,127 @@
+{
+  "sourceHashes": [
+    {
+      "sha256": "b63e6e7acd0ce27dea82d837cb732cf9189ce4c7afa5f1090005c5577b2365cc",
+      "path": "Cargo.lock"
+    },
+    {
+      "sha256": "acbcda1b8ba95483f337661963dba6f599fb784d041f8bebf6927fa9780f7dfe",
+      "path": "Cargo.toml"
+    },
+    {
+      "sha256": "3add0e6bc8a8bcc9b6b5e880f076222312bbce289de14da72626658e6acb9cf0",
+      "path": "native\\Cargo.toml"
+    },
+    {
+      "sha256": "2aee3d12f0db88ad6662ff9f6b2a4546842798092dbfc5b08a0ba0a980705c34",
+      "path": "native\\src\\desktop.rs"
+    },
+    {
+      "sha256": "a2ea9e3946c3a4f368ba6431f6567be2cf58441a15edc5a2005cecfc1b25bf6b",
+      "path": "native\\src\\engine.rs"
+    },
+    {
+      "sha256": "ca45a08bdacd51c18f398f3b87ce33a213da0b45fbc0feded361a8552ef367b0",
+      "path": "native\\src\\lib.rs"
+    },
+    {
+      "sha256": "7f071acaa49e291363c2e81810c9cd51f0df23628059412b46df0deff8047c6c",
+      "path": "native\\src\\main.rs"
+    },
+    {
+      "sha256": "c8344ad519faecff769226b60a76dbfc5680ca2f1acc9869d6d31f781c47c424",
+      "path": "native\\src\\model.rs"
+    },
+    {
+      "sha256": "0914b2c0e4c2e937e5d6d89f0b81b17c2966e1be96dd8a426373e80c99097a89",
+      "path": "native\\src\\naming.rs"
+    },
+    {
+      "sha256": "03faf0b7860dd712ddaab3e825e45ea6b6a451818062506ee19d060de5d7ffc6",
+      "path": "native\\src\\retention.rs"
+    },
+    {
+      "sha256": "3b6be6e817be272496dd290037e76cb8c8c44000d37ca4cb7940d824923201a3",
+      "path": "native\\src\\runtime.rs"
+    },
+    {
+      "sha256": "28bbbefbb395b2a6cea8706d7895dd53d3d634afa06d56b15c395b8682338b42",
+      "path": "native\\src\\schedule.rs"
+    },
+    {
+      "sha256": "9cf3e017e085b4843dcbfe911022438aac386007bfbe8ef0d99d2641c3df8f8f",
+      "path": "native\\src\\store.rs"
+    },
+    {
+      "sha256": "b6e7d15e40cd0510f5dd72fadf1939393eb3fe309fa31c22efe6047d91b2bef0",
+      "path": "native\\src\\ui.rs"
+    },
+    {
+      "sha256": "c6420f8d96ea018cea64985c5217bb71232a200f848619d592a1fe7538a848af",
+      "path": "native\\src\\validation.rs"
+    },
+    {
+      "sha256": "8cb8d7b8baa15ee188dda01ee31c7a62ee8895ff0756ff603ab69d075e33bf04",
+      "path": "native\\tests\\backup.rs"
+    },
+    {
+      "sha256": "4b1cea99a5a04e75832c39e3782005c1b5559c0936f79a5e77db30e1004fa63a",
+      "path": "scripts\\native-installer.nsi"
+    },
+    {
+      "sha256": "2bc08e6ca09165444d055df34485b42ca9fb33cb1f1566b8ad09850dea33d6b5",
+      "path": "scripts\\native.cjs"
+    },
+    {
+      "sha256": "46a2d2a12c7eef7ae2335ef77a1f093cd0661f75cbea53f055c1bb80d1a56c32",
+      "path": "scripts\\native.ps1"
+    },
+    {
+      "sha256": "7d5de3457bb4647754070a87721b9909a5ba6828aa326a99e83e69441c20954d",
+      "path": "scripts\\package-native.cjs"
+    },
+    {
+      "sha256": "ce97a7fa02a85491509f4ca272d1beb25a57fa27aa3e083cf55000b97e732bce",
+      "path": "scripts\\smoke-native.cjs"
+    }
+  ],
+  "tests": {
+    "ignored": 0,
+    "passed": 23,
+    "failed": 0
+  },
+  "gui": {
+    "exitCode": 0,
+    "trayHideCommands": 1,
+    "frames": 40,
+    "trayOpenCommands": 1
+  },
+  "legacyGitHead": "224abec83f8b4fb9481617cd2e294c837c3a35a8",
+  "rustVersion": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "version": "2.0.0-dev",
+  "legacySourceChanged": false,
+  "vmInstallReloginTested": false,
+  "date": "2026-11-07T13:28:25.7709711+09:00",
+  "os": "Microsoft Windows NT 10.0.26300.0",
+  "artifacts": [
+    {
+      "bytes": 8513536,
+      "path": "target/release/everybackup-native.exe",
+      "sha256": "5b10616464a78391f31c1c4218710037dc53279c50bbf7cd975808233db25255",
+      "signature": "NotSigned"
+    },
+    {
+      "bytes": 8513536,
+      "path": "release/EveryBackup-Rust-2.0.0-dev-x64.exe",
+      "sha256": "5b10616464a78391f31c1c4218710037dc53279c50bbf7cd975808233db25255",
+      "signature": "NotSigned"
+    },
+    {
+      "bytes": 3295864,
+      "path": "release/EveryBackup-Rust-Setup-2.0.0-dev-x64.exe",
+      "sha256": "979e475428776663c618ff65fc3a542544cdc4a8e897d7b542c5ff70053204a9",
+      "signature": "NotSigned"
+    }
+  ],
+  "performanceBenchmarkRun": false
+}

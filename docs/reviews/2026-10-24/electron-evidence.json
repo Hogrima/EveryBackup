@@ -1,0 +1,21 @@
+{
+  "status": "passed",
+  "application": {
+    "version": "1.0.1",
+    "packaged": false,
+    "electron": "44.3.0"
+  },
+  "checks": [
+    "version, actual packaged status, sandbox preload IPC",
+    "Full/Incremental/Differential, Worker restore, empty directories, collision rejection",
+    "ZIP and 7z backup/restore through packaged IPC/Worker",
+    "Pin, retention preview, quarantine and subsequent restore",
+    "automatic quarantine after successful Full, pinned Full preserved",
+    "once scheduling and real Dummy event",
+    "delete task preserves historical restore",
+    "React editor, advanced options and retention page"
+  ],
+  "fixture": "C:\\Anti\\EveryBackup\\.test-data\\desktop-vlakfj",
+  "executable": "C:\\Anti\\EveryBackup\\node_modules\\electron\\dist\\electron.exe",
+  "timestamp": "2026-10-24T00:10:25.587Z"
+}

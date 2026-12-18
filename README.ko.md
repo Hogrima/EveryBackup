@@ -1,101 +1,65 @@
-# 에브리백업 (EveryBackup) 1.0.1
+# 에브리백업 — Rust 네이티브 전환본
 
-[한국어](README.ko.md) · [English](README.en.md)
+조사 문서 [외장하드 백업 파일 형식](외장하드_백업파일_형식_조사.md)에 맞춘 새 저장 규칙과 Rust/egui 네이티브 구현이다. 새 실행 파일의 UI·스케줄·SQLite 저장·백업/복원 엔진은 Rust이며 Electron/Node.js 런타임 없이 실행한다. Node.js 스크립트는 선택적인 개발/패키징 검사 도구다.
 
-Electron 기반 Windows 로컬 파일 백업 앱입니다. 실제 파일 백업·예약·압축·복원·보관에 집중한 로컬 1.0.1 릴리스이며, Cobian의 모든 기능이 완성된 버전은 아닙니다.
+**현재는 2.0.0 개발 빌드다.** 기존 Electron 1.0.1은 소스를 보존했고 `legacy:*` 명령으로 구분했다. 전체 기능 동등성 및 실사용 이전 검증이 끝난 정식 릴리스로 표시하지 않는다.
 
-## 간편 설치
+## 실행 파일
 
-### 설치 프로그램을 빌드하고 실행하는 한 줄 명령
+- Rust 실행 파일: `target/release/everybackup-native.exe`
+- 배포용 독립 EXE: `release/EveryBackup-Rust-2.0.0-dev-x64.exe`
+- 별도 설치 파일: `release/EveryBackup-Rust-Setup-2.0.0-dev-x64.exe`
+- 설치 파일은 서명되지 않았으며 실제 설치/제거/재로그인은 전용 VM 검증 대상이다.
+- 압축은 별도 설치한 7-Zip의 `7z.exe`를 사용한다.
 
-Windows PowerShell에서 실행하세요. Git과 Node.js 24 이상이 필요합니다.
+## 새 저장 규칙
 
-```powershell
-$repo = Join-Path $env:USERPROFILE 'EveryBackup'; if (Test-Path -LiteralPath (Join-Path $repo '.git')) { git -C $repo pull --ff-only } else { git clone https://github.com/Hogrima/EveryBackup.git $repo }; if ($LASTEXITCODE -ne 0) { throw 'Git clone/pull 실패: 저장소 권한을 확인하세요.' }; Set-Location -LiteralPath $repo; npm.cmd ci; if ($LASTEXITCODE -ne 0) { throw 'npm ci 실패' }; npm.cmd run dist:win; if ($LASTEXITCODE -ne 0) { throw '빌드 실패' }; Start-Process -FilePath (Join-Path $repo 'release\EveryBackup-Setup-1.0.1-x64.exe')
+```text
+백업 루트/저장 그룹/작업명 YYYY-MM-DD HH-mm-ss (Full)/
+백업 루트/저장 그룹/작업명 YYYY-MM-DD HH-mm-ss (Incremental).7z
+백업 루트/저장 그룹/작업명 YYYY-MM-DD HH-mm-ss (Differential).zip
 ```
 
-이 명령은 저장소를 내려받고 의존성을 설치한 다음 x64 NSIS 설치 프로그램을 생성해 실행합니다. 첫 실행은 Electron 빌드 파일을 내려받기 때문에 시간이 걸릴 수 있습니다. 설치 후에는 Node.js가 없어도 앱을 실행할 수 있습니다.
+예: `G:\Backup\서류관리Full\문서스캔 2026-11-07 11-18-18 (Full).7z`.
 
-현재 GitHub 저장소는 비공개이므로 명령을 실행하는 계정에 저장소 읽기 권한이 필요합니다.
+저장 그룹과 작업명은 각각 설정한다. 새 이름에는 UUID나 작업명 주위의 괄호를 붙이지 않는다. 같은 초의 이름이 이미 있으면 덮어쓰지 않고 명확히 실패한다. Dummy는 파일을 만들지 않는다. 매니페스트는 그룹의 `.everybackup/<실행 UUID>.json`에 별도로 저장한다. 폴더형 payload는 세트의 `data/s000` 등 원본별 이름 공간을 유지한다. 이름 규칙 적용이 이전 프로그램의 내부 형식·증분 체인 호환을 뜻하지는 않는다.
 
-저장소를 이미 내려받았다면 프로젝트 폴더에서 다음만 실행하면 됩니다.
+기존 자료 목록은 하이픈/세미콜론 시간 표기와 Full/Incremental/Differential을 인식한다. 비표준 항목은 유형 미확인으로 표시하고 변경하지 않는다. 조사 대상 G:의 실제 파일을 이번 개발/테스트에서 수정하거나 재명명하지 않았다.
 
-```powershell
-$repo = Join-Path $env:USERPROFILE 'EveryBackup'; Set-Location -LiteralPath $repo; npm.cmd ci; if ($LASTEXITCODE -ne 0) { throw 'npm ci 실패' }; npm.cmd run dist:win; if ($LASTEXITCODE -ne 0) { throw '빌드 실패' }; Start-Process -FilePath (Join-Path $repo 'release\EveryBackup-Setup-1.0.1-x64.exe')
-```
+## 기존 EveryBackup에서 이전
 
-### 개발 모드로 바로 실행
+Rust는 `%APPDATA%\EveryBackupRust\data`에 별도 프로필을 사용한다. 설정 화면의 SQLite 가져오기로 기존 `%APPDATA%\EveryBackup\data\everybackup.db`를 읽을 수 있다. 먼저 기존 앱을 정상 종료한다. 비어 있는 Rust 프로필만 가져오기를 허용하며, 가져온 작업의 예약은 기본 비활성이다. 원본 SQLite 파일을 덮어쓰지 않는다.
 
-설치 프로그램을 만들지 않고 확인하려면 다음 한 줄을 사용하세요.
+기존 v1 매니페스트/기존 압축 이름을 읽는 코드를 유지했다. 새 레이아웃의 fingerprint가 달라지므로 첫 Rust 증분/차등은 새 Full을 만든다. 이 문서만으로 모든 기존 백업의 복원 가능성을 보증하지 않으며, 선택한 실제 세트의 독립된 폴더 복원 확인이 필요하다.
 
-```powershell
-$repo = Join-Path $env:USERPROFILE 'EveryBackup'; if (Test-Path -LiteralPath (Join-Path $repo '.git')) { git -C $repo pull --ff-only } else { git clone https://github.com/Hogrima/EveryBackup.git $repo }; if ($LASTEXITCODE -ne 0) { throw 'Git clone/pull 실패: 저장소 권한을 확인하세요.' }; Set-Location -LiteralPath $repo; npm.cmd ci; if ($LASTEXITCODE -ne 0) { throw 'npm ci 실패' }; npm.cmd run dev
-```
+## 빌드와 검사
 
-> 현재 저장소는 소스 중심으로 관리하며 `release/`, `out/`, `node_modules/`, 테스트 데이터와 `백업/` 폴더는 커밋하지 않습니다. 설치 프로그램은 `npm.cmd run dist:win`으로 로컬에서 생성합니다.
-
-## 요구 사항
-
-- Windows
-- Git
-- Node.js 24 이상
-- ZIP·7z 압축을 사용하려면 별도 설치된 7-Zip과 `7z.exe` 경로. 기본 경로는 `C:\Program Files\7-Zip\7z.exe`입니다.
-
-## 첫 백업
-
-1. **새 백업 작업**에서 원본 파일/폴더와 독립된 저장 폴더를 지정합니다. 저장 폴더를 원본 안에 두지 마세요.
-2. Full, Incremental, Differential 또는 Dummy와 스케줄을 선택합니다.
-3. 압축을 사용할 경우 **설정**에서 7-Zip 실행 파일 경로를 확인합니다.
-4. 작업을 실행한 뒤 **복원**에서 성공한 시점을 선택해 새 폴더로 복원합니다.
-5. **설정 → Windows 로그인 시 자동 실행**과 **트레이에서 시작**을 켜면 로그인 후 예약을 처리할 수 있습니다. 예약은 앱 또는 트레이가 실행 중일 때 동작합니다.
-
-## 제공 기능
-
-| 기능 | 동작 |
-|---|---|
-| Full | 모든 대상 파일과 폴더의 스냅샷 |
-| Incremental | 직전 성공 데이터 백업과 비교하고 필요한 부모 체인 보존 |
-| Differential | 마지막 성공 Full과 비교 |
-| Dummy | 파일 없이 pre/post/failure/finally 이벤트 실행 |
-| 예약 | 수동, 한 번, 시간대(시작·종료) 포함 분 간격, 매일, 매주, 매월, 매년 |
-| 압축 | 무압축, ZIP, 7z 및 압축 무결성 검사 |
-| 복원 | 새 폴더 또는 빈 폴더에 시점 복원; 페이지화된 목록, 작업명·유형·날짜 검색, 혼합 체인·빈 폴더·한글·0바이트 파일 지원 |
-| 파일명 | `(작업명) YYYY-MM-DD HH-mm-ss (유형).zip/7z` 형식의 압축 파일명 |
-| 보관 | Full 세대·기간·고정 및 조상 보호, 계획 미리보기, 격리 |
-| 필터 | glob, 정규식, 크기, 날짜 기반 포함·제외 규칙 |
-| 이벤트 | 프로그램 및 Windows 서비스 시작/중지, 인자 배열, 시간 제한, 실패 정책 |
-| 상태 저장 | SQLite WAL, JSON v1 이전, 삭제한 작업의 이력·복원 보존 |
-| 도움말 | `?` 버튼의 간편 사용법과 제작자 Hogrima 표시 |
-
-격리는 파일을 같은 저장소의 `.quarantine`으로 이동합니다. 디스크 공간을 확보하거나 영구 삭제하지 않으며, 격리된 세트도 복원할 수 있습니다. 자동 격리는 기본적으로 꺼져 있습니다.
-
-## 지원 범위
-
-Windows 서비스로 로그인 전에 실행, VSS, FTP/FTPS/SFTP, 다중 목적지, 백업 암호화, SMTP 보고, 자동 업데이트는 로컬 1.0.1에서 지원하지 않습니다. 일반 파일·폴더의 내용과 수정 시각을 다루며 NTFS ACL·ADS·EFS의 완전한 보존이나 디스크 이미지는 제공하지 않습니다.
-
-## 개발 및 검증
+Rust와 Windows용 C 빌드 도구가 필요하다. 이 작업 환경은 프로젝트 `.tools`의 Rust GNU 및 GCC를 사용한다. 시스템 PATH는 변경하지 않았다. 설치한 Rust/MSVC 도구가 있다면 일반 Cargo 명령으로도 빌드할 수 있다.
 
 ```powershell
-npm.cmd ci
-npm.cmd run dev
-npm.cmd run check
-npm.cmd run smoke:electron
-npm.cmd run dist:win
-npm.cmd run smoke:packaged
+cargo test --locked
+cargo build --release --locked
 ```
 
-`npm.cmd run check`는 테스트·타입 검사·프로덕션 빌드를 실행합니다. `smoke:electron`은 개발 Electron, `smoke:packaged`는 `release/win-unpacked/EveryBackup.exe`에서 IPC·Worker·복원·예약·보관을 확인합니다. 검증은 `.test-data` 아래 격리 프로필을 사용하며 사용자의 정상 프로필이나 Windows 시작 프로그램을 변경하지 않습니다.
+프로젝트 전용 도구를 사용하는 명령:
 
-## 저장 위치
+```powershell
+node scripts/native.cjs check
+node scripts/native.cjs test
+node scripts/native.cjs build
+node scripts/smoke-native.cjs
+```
 
-- 설정·이력: `%APPDATA%\EveryBackup\data\everybackup.db`
-- 백업: `<선택한 저장 폴더>\EveryBackup\<작업 UUID>\<시각>_<타입>_<실행 UUID>`
-- 격리: 해당 작업 폴더의 `.quarantine`
+`npm run dev`, `npm run check`, `npm run build`, `npm run dist:win`은 Rust 경로를 사용한다. NSIS 설치 파일 생성에는 기존 개발 의존성의 패키징 도구를 사용한다. `.tools`는 빌드용으로만 필요하며 배포 실행 파일에는 포함되지 않는다.
 
-## 문서
+## 검증 범위와 남은 차이
 
-- [현재 설계](docs/ARCHITECTURE.md)
-- [기능 추적표](docs/FEATURE_MATRIX.md)
-- [검증 기록](docs/VERIFICATION.md)
-- [후속 AI 개발 지시](docs/AI_HANDOFF.md)
-- [Windows 배포 문서](docs/WINDOWS_DISTRIBUTION.md)
+Rust 파일 통합 검사: 이름 인식, 그룹/작업명 분리, 중복 이름 보존, 혼합 체인 복원, 구형 v1 폴더 복원, 읽기 전용 SQLite 가져오기, 원본 내부 복원 거부, 취소, 손상 기준점 거부, 고정/격리 후 복원, ZIP/7z 실제 복원, 마무리 이벤트 실패 시 미커밋, 48시간 구형 간격 보존을 다룬다.
+
+최종 결과는 Rust 통합 검사 **23/23**, 최적화 EXE GUI **40프레임·트레이 숨김/복귀**, 설치 파일 내장 EXE 해시 일치다. GUI 화면의 한글과 설정·작업 편집은 별도로 열어 확인했다. 검증 수치와 제외 항목은 [VERIFICATION.md](docs/VERIFICATION.md)를 따른다.
+
+트레이 상주·열기/취소/종료 메뉴·시작 시 숨김·Windows 결과 알림, 작업 복제·수동 Full, 날짜 검색·SQLite 페이지 조회, 복원 폴더 제안, 수동 보관 미리보기·변경된 계획 거부, 프로그램/서비스 이벤트 편집을 Rust로 연결했다. 창을 닫을 때 트레이로 계속 실행할지는 설정에서 선택한다. 트레이를 사용할 수 없으면 창을 숨기지 않고 이유를 표시한다.
+
+실제 설치/제거/재로그인 자동 실행, 실사용 자료 이전, 다중 DPI·접근성 및 대규모 성능은 별도 검증 대상이다. VSS·로그인 전 서비스·원격 전송·다중 목적지·암호화는 제공하지 않는다. 이전 Electron 앱을 제거하거나 기존 사용자 백업을 옮기는 작업은 자동 수행하지 않는다.
+
+[전환 설계·검증 기록](docs/RUST-MIGRATION.md) · [기존 Electron 문서 보존본](docs/legacy/README.ko.md)
