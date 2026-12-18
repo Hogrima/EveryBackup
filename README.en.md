@@ -11,16 +11,16 @@ Paste into Windows PowerShell. It downloads the latest release installer, **veri
 PowerShell:
 
 ```powershell
-$d = Join-Path $env:TEMP 'EveryBackup-installer'; gh release download --repo Hogrima/EveryBackup --pattern install.ps1 --dir $d --clobber; if ($LASTEXITCODE -eq 0) { powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $d 'install.ps1') }
+$f = Join-Path $env:TEMP 'EveryBackup-install.ps1'; Invoke-WebRequest 'https://github.com/Hogrima/EveryBackup/releases/latest/download/install.ps1' -OutFile $f -UseBasicParsing; powershell -NoProfile -ExecutionPolicy Bypass -File $f
 ```
 
 Command Prompt (cmd):
 
 ```bat
-gh release download --repo Hogrima/EveryBackup --pattern install.ps1 --dir "%TEMP%\EveryBackup-installer" --clobber && powershell -NoProfile -ExecutionPolicy Bypass -File "%TEMP%\EveryBackup-installer\install.ps1"
+curl -fsSL -o "%TEMP%\EveryBackup-install.ps1" https://github.com/Hogrima/EveryBackup/releases/latest/download/install.ps1 && powershell -NoProfile -ExecutionPolicy Bypass -File "%TEMP%\EveryBackup-install.ps1"
 ```
 
-The repository is private: sign in with [GitHub CLI](https://cli.github.com/) (`gh auth login`) using an account that can read it. Installs per user into `%LOCALAPPDATA%\Programs\EveryBackupRust` without admin rights; settings and history are kept on upgrade. The release holds only the newest Rust installer and the command always installs that version (add `-Silent` for an unattended install). ZIP/7z and archive passwords need 7-Zip. The installer is not code-signed.
+No GitHub account or extra tools are needed. Installs per user into `%LOCALAPPDATA%\Programs\EveryBackupRust` without admin rights; settings and history are kept on upgrade. The release holds only the newest Rust installer and the command always installs that version (add `-Silent` for an unattended install). ZIP/7z and archive passwords need 7-Zip. The installer is not code-signed.
 
 To build the installer from source instead (needs Git, Node.js 24+, Rust via `winget install Rustlang.Rustup` and a C toolchain for Rust):
 
