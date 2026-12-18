@@ -5,8 +5,7 @@
 .DESCRIPTION
   GitHub 저장소 Hogrima/EveryBackup의 최신 릴리스에서 Rust 설치 파일과 .sha256을 내려받아
   SHA-256을 확인한 뒤 설치합니다. 이전 버전이나 Electron 버전은 설치하지 않습니다.
-  - 비공개 저장소: GitHub CLI(gh)로 로그인되어 있어야 합니다.
-  - 공개 저장소: gh가 없어도 익명으로 내려받습니다.
+  공개 저장소이므로 GitHub 계정이나 GitHub CLI 없이 HTTPS로 내려받습니다.
   설치는 현재 사용자 범위(%LOCALAPPDATA%\Programs\EveryBackupRust)이며 관리자 권한이 필요 없습니다.
 
 .PARAMETER Silent
@@ -35,13 +34,7 @@ function Write-Note([string]$Message) { Write-Host "[에브리백업] $Message" 
 
 $assetPattern = '^EveryBackup-Rust-Setup-.+-x64\.exe$'
 
-# 1. 내려받기 방법: 로그인된 gh(비공개 저장소 가능) → 없으면 익명 HTTPS(공개 저장소만)
-$useGh = $false
-if (Get-Command gh -ErrorAction SilentlyContinue) {
-    & gh auth status --hostname github.com *> $null
-    $useGh = ($LASTEXITCODE -eq 0)
-    if (-not $useGh) { Write-Note 'GitHub CLI가 로그인되어 있지 않아 익명으로 시도합니다. 비공개 저장소라면 먼저 gh auth login 을 실행하세요.' }
-}
+$headers = @{ 'User-Agent' = 'EveryBackup-Installer'; 'Accept' = 'application/vnd.github+json' }
 
 $previousEncoding = [Console]::OutputEncoding
 try {
@@ -49,16 +42,10 @@ try {
 
     # 2. 릴리스와 자산 찾기
     Write-Step "최신 릴리스를 확인합니다 ($Repo)"
-    if ($useGh) {
-        $json = (& gh api "repos/$Repo/releases/latest") | Out-String
-        if ($LASTEXITCODE -ne 0) { throw "최신 릴리스를 읽지 못했습니다. 이 계정에 $Repo 접근 권한이 있는지 확인하세요 (gh auth status)." }
-        $release = $json | ConvertFrom-Json
-    } else {
-        try {
-            $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ 'User-Agent' = 'EveryBackup-Installer'; 'Accept' = 'application/vnd.github+json' }
-        } catch {
-            throw "최신 릴리스를 읽지 못했습니다. 비공개 저장소는 GitHub CLI 설치 후 gh auth login 으로 로그인해야 합니다. ($($_.Exception.Message))"
-        }
+    try {
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers $headers
+    } catch {
+        throw "최신 릴리스를 읽지 못했습니다. 인터넷 연결을 확인하세요. ($($_.Exception.Message))"
     }
     $asset = @($release.assets | Where-Object { $_.name -match $assetPattern }) | Select-Object -First 1
     if (-not $asset) { throw "최신 릴리스($($release.tag_name))에 Rust 설치 파일이 없습니다. 설치하지 않았습니다." }
@@ -69,13 +56,8 @@ try {
     $work = Join-Path ([IO.Path]::GetTempPath()) ("EveryBackup-install-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
     New-Item -ItemType Directory -Path $work | Out-Null
     Write-Step "$($release.tag_name) / $($asset.name) ($([Math]::Round($asset.size / 1MB, 1)) MB) 을 내려받습니다"
-    if ($useGh) {
-        & gh release download $release.tag_name --repo $Repo --pattern $asset.name --pattern $hashAsset.name --dir $work
-        if ($LASTEXITCODE -ne 0) { throw '내려받기에 실패했습니다.' }
-    } else {
-        foreach ($a in @($asset, $hashAsset)) {
-            Invoke-WebRequest -Uri $a.browser_download_url -OutFile (Join-Path $work $a.name) -UseBasicParsing -Headers @{ 'User-Agent' = 'EveryBackup-Installer' }
-        }
+    foreach ($a in @($asset, $hashAsset)) {
+        Invoke-WebRequest -Uri $a.browser_download_url -OutFile (Join-Path $work $a.name) -UseBasicParsing -Headers @{ 'User-Agent' = 'EveryBackup-Installer' }
     }
 } finally {
     [Console]::OutputEncoding = $previousEncoding

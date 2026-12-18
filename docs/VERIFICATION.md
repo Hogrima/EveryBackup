@@ -1,5 +1,9 @@
 # 로컬 1.0.1 수정 및 검증 기록
 
+## 2026-12-18 공개 저장소 전환 후 한 줄 설치 검사
+
+저장소가 공개로 바뀌어 `install.ps1`은 GitHub CLI 없이 익명 HTTPS(`releases/latest`)로만 받는다. README의 PowerShell용·명령 프롬프트(cmd)용 명령을 **gh를 PATH에서 뺀 상태**로 각각 실행: 최신 릴리스 `install.ps1` 다운로드(저장소 파일과 해시 동일) → Rust 설치 파일 다운로드 → SHA-256 일치(37925b…) → `-DownloadOnly`로 `.test-data`에 저장, 둘 다 종료 코드 0. 릴리스의 `install.ps1`과 릴리스 설명을 갱신했다. 실제 설치는 실행하지 않았다(전용 VM 대상).
+
 ## 2026-12-18 GitHub 한 줄 설치 검사
 
 | 검사 | 결과 | 경계 |
