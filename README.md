@@ -6,12 +6,21 @@
 
 ## 빠른 시작
 
-Windows PowerShell에 아래 한 줄을 붙여 넣으면 GitHub 릴리스에서 최신 설치 파일을 받아 **SHA-256을 확인한 뒤** 설치 프로그램을 엽니다.
+아래 한 줄을 붙여 넣으면 GitHub 릴리스에서 최신 설치 파일을 받아 **SHA-256을 확인한 뒤** 설치 프로그램을 엽니다.
+
+**PowerShell** (시작 메뉴 → "Windows PowerShell"):
 
 ```powershell
 $d = Join-Path $env:TEMP 'EveryBackup-installer'; gh release download --repo Hogrima/EveryBackup --pattern install.ps1 --dir $d --clobber; if ($LASTEXITCODE -eq 0) { powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $d 'install.ps1') }
 ```
 
+**명령 프롬프트(cmd)**:
+
+```bat
+gh release download --repo Hogrima/EveryBackup --pattern install.ps1 --dir "%TEMP%\EveryBackup-installer" --clobber && powershell -NoProfile -ExecutionPolicy Bypass -File "%TEMP%\EveryBackup-installer\install.ps1"
+```
+
+- 창 제목이 "명령 프롬프트"이면 cmd용, "PowerShell"이면 PowerShell용을 쓰세요. 다른 쪽 명령을 넣으면 `'$d'은(는) 내부 또는 외부 명령...` 같은 오류가 납니다.
 - 저장소가 비공개이므로 [GitHub CLI](https://cli.github.com/)(`winget install GitHub.cli`)로 저장소 접근 권한이 있는 계정에 로그인(`gh auth login`)해 두어야 합니다.
 - 설치 위치: `%LOCALAPPDATA%\Programs\EveryBackupRust` (관리자 권한 불필요). 이전 Rust 버전 위에 덮어 설치되며 설정·백업 기록(`%APPDATA%\EveryBackupRust\data`)은 그대로 유지됩니다.
 - 앱이 실행 중이면 트레이 아이콘의 "앱 종료"로 끈 뒤 설치하라고 안내합니다.
