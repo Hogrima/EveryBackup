@@ -55,6 +55,7 @@ const BAD: egui::Color32 = egui::Color32::from_rgb(207, 69, 87);
 impl App {
     pub(super) fn page_tasks(&mut self, ui: &mut egui::Ui) {
         let mut acts = vec![];
+        self.update_banner(ui);
         self.summary_tiles(ui, &mut acts);
         self.attention(ui, &mut acts);
         self.running(ui);

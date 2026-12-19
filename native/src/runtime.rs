@@ -37,7 +37,33 @@ pub struct Runtime {
     stop: Arc<AtomicBool>,
     status: Arc<Mutex<Status>>,
     notifier: Arc<Mutex<Option<Notifier>>>,
+    gate: Gate,
     thread: Option<thread::JoinHandle<()>>,
+}
+/// Lets the updater stop new work. The worker picks a command and becomes busy under the
+/// same lock, so `hold` can never succeed in the moment a backup is starting.
+#[derive(Clone)]
+pub struct Gate {
+    held: Arc<Mutex<bool>>,
+    busy: Arc<AtomicBool>,
+    queue: Queue,
+}
+impl Gate {
+    pub fn hold(&self) -> bool {
+        let Ok(mut held) = self.held.lock() else {
+            return false;
+        };
+        if self.busy.load(Ordering::SeqCst) || self.queue.lock().map_or(true, |q| !q.is_empty()) {
+            return false;
+        }
+        *held = true;
+        true
+    }
+    pub fn release(&self) {
+        if let Ok(mut held) = self.held.lock() {
+            *held = false;
+        }
+    }
 }
 fn set_message(state: &Mutex<Status>, message: String) {
     if let Ok(mut p) = state.lock() {
@@ -226,6 +252,12 @@ impl Runtime {
             state: status.clone(),
             notifier: notifier.clone(),
         };
+        let gate = Gate {
+            held: Arc::new(Mutex::new(false)),
+            busy: busy.clone(),
+            queue: queue.clone(),
+        };
+        let held = gate.held.clone();
         let (q, b, s) = (queue.clone(), busy.clone(), stop.clone());
         let handle = thread::spawn(move || {
             let state = worker.state.clone();
@@ -242,7 +274,14 @@ impl Runtime {
             };
             let mut broken = HashMap::new();
             while !s.load(Ordering::Relaxed) {
-                let queued = q.lock().ok().and_then(|mut q| q.pop_front());
+                let gate = held.lock().unwrap_or_else(|e| e.into_inner());
+                let queued = if *gate {
+                    drop(gate);
+                    thread::sleep(Duration::from_millis(200));
+                    continue;
+                } else {
+                    q.lock().ok().and_then(|mut q| q.pop_front())
+                };
                 let command = match queued {
                     Some(command) => Some(command),
                     None => match due_task(&store, &mut broken, &state) {
@@ -254,11 +293,13 @@ impl Runtime {
                     },
                 };
                 let Some(command) = command else {
+                    drop(gate);
                     thread::sleep(Duration::from_millis(500));
                     continue;
                 };
                 worker.cancel.store(false, Ordering::SeqCst);
                 b.store(true, Ordering::SeqCst);
+                drop(gate);
                 if let Ok(mut p) = state.lock() {
                     p.current = match &command {
                         Command::Backup(t) => Some(t.name.clone()),
@@ -286,8 +327,12 @@ impl Runtime {
             stop,
             status,
             notifier,
+            gate,
             thread: Some(handle),
         })
+    }
+    pub fn gate(&self) -> Gate {
+        self.gate.clone()
     }
     pub fn snapshot(&self) -> Status {
         self.status.lock().map(|s| s.clone()).unwrap_or(Status {

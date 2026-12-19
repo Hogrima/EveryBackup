@@ -23,8 +23,8 @@ pub fn task(t: &Task) -> Result<()> {
         bail!("원본과 저장 폴더가 필요합니다.")
     }
     schedule::next(&t.schedule, chrono::Utc::now())?;
-    for pattern in &t.excludes {
-        globset::Glob::new(pattern)?;
+    for entry in &t.excludes {
+        crate::exclude::parse(entry)?;
     }
     if t.content_check.len() > 100 {
         bail!("내용 비교 패턴은 100개까지 지정할 수 있습니다.")

@@ -10,6 +10,8 @@ pub struct Controls {
     pub cancel: Arc<AtomicBool>,
     pub opens: Arc<AtomicUsize>,
     pub hides: Arc<AtomicUsize>,
+    /// The main window is hidden in the tray.
+    pub hidden: Arc<AtomicBool>,
 }
 #[cfg(windows)]
 mod windows {
@@ -93,6 +95,7 @@ mod windows {
     }
     fn show(state: &State) {
         state.controls.opens.fetch_add(1, Ordering::SeqCst);
+        state.controls.hidden.store(false, Ordering::SeqCst);
         // Wake a truly hidden eframe window even when its repaint loop is suspended.
         unsafe {
             ShowWindowAsync(state.main_window as HWND, SW_RESTORE);
@@ -176,6 +179,16 @@ mod windows {
                             .ctx
                             .send_viewport_cmd(egui::ViewportCommand::Visible(false));
                         SetTimer(hwnd, 1, 250, None);
+                    }
+                    5 => {
+                        // Update: close normally. A hidden window gets no frames, so it must
+                        // be shown to process the request, but without taking the focus.
+                        state.controls.quit.store(true, Ordering::SeqCst);
+                        ShowWindowAsync(state.main_window as HWND, SW_SHOWNOACTIVATE);
+                        state
+                            .ctx
+                            .send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                        state.ctx.request_repaint();
                     }
                     _ => {}
                 }
@@ -295,9 +308,31 @@ mod windows {
                 }
             })
         }
+        /// Asks the app to close for an update, from any thread.
+        pub fn closer(&self) -> Arc<dyn Fn() + Send + Sync> {
+            let hwnd = self.hwnd;
+            Arc::new(move || unsafe {
+                PostMessageW(hwnd as HWND, WM_COMMAND, 5, 0);
+            })
+        }
         pub fn smoke_show(&self) {
             unsafe {
                 PostMessageW(self.hwnd as HWND, WM_COMMAND, 4, 0);
+            }
+        }
+    }
+    /// Opens a page of the project in the default browser.
+    pub fn open_page(url: &str) {
+        if url.starts_with("https://github.com/Hogrima/EveryBackup/") {
+            unsafe {
+                ShellExecuteW(
+                    ptr::null_mut(),
+                    wide("open").as_ptr(),
+                    wide(url).as_ptr(),
+                    ptr::null(),
+                    ptr::null(),
+                    SW_SHOWNORMAL,
+                );
             }
         }
     }
@@ -313,6 +348,6 @@ mod windows {
     }
 }
 #[cfg(windows)]
-pub use windows::bring_existing;
-#[cfg(windows)]
 pub use windows::Desktop;
+#[cfg(windows)]
+pub use windows::{bring_existing, open_page};

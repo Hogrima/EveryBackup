@@ -216,6 +216,12 @@ pub struct Settings {
     pub close_to_tray: bool,
     pub notifications: bool,
     pub seven_zip_path: String,
+    /// Look for a new version once a day and tell the user.
+    #[serde(default = "yes")]
+    pub update_check: bool,
+    /// Install new versions without asking, while hidden in the tray and idle.
+    #[serde(default)]
+    pub auto_update: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -225,6 +231,8 @@ impl Default for Settings {
             close_to_tray: true,
             notifications: true,
             seven_zip_path: r"C:\Program Files\7-Zip\7z.exe".into(),
+            update_check: true,
+            auto_update: false,
         }
     }
 }

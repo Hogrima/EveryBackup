@@ -313,8 +313,6 @@ impl App {
                     .filters
                     .push(json!({"type":"include","kind":"glob","pattern":"**/*"}));
             }
-            ui.label("제외 glob: 한 줄에 하나");
-            ui.text_edit_multiline(&mut self.excludes);
         });
     }
     pub(super) fn edit_events(&mut self, ui: &mut egui::Ui) {

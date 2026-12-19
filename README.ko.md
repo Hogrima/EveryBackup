@@ -2,7 +2,7 @@
 
 조사 문서 [외장하드 백업 파일 형식](외장하드_백업파일_형식_조사.md)에 맞춘 새 저장 규칙과 Rust/egui 네이티브 구현이다. 새 실행 파일의 UI·스케줄·SQLite 저장·백업/복원 엔진은 Rust이며 Electron/Node.js 런타임 없이 실행한다. Node.js 스크립트는 선택적인 개발/패키징 검사 도구다.
 
-**현재 버전은 2.0.1이다.** 기존 Electron 1.0.1은 소스를 보존했고 `legacy:*` 명령으로 구분했다. 전체 기능 동등성 및 실사용 이전 검증이 끝난 정식 릴리스로 표시하지 않는다.
+**현재 버전은 2.1.0이다.** 기존 Electron 1.0.1은 소스를 보존했고 `legacy:*` 명령으로 구분했다. 전체 기능 동등성 및 실사용 이전 검증이 끝난 정식 릴리스로 표시하지 않는다.
 
 ## 빠른 시작
 
@@ -37,11 +37,20 @@ GitHub 릴리스에는 **최신 Rust 설치 파일 하나만** 올라가며, 이
 $repo = Join-Path $env:USERPROFILE 'EveryBackup'; if (Test-Path -LiteralPath (Join-Path $repo '.git')) { git -C $repo pull --ff-only } else { git clone https://github.com/Hogrima/EveryBackup.git $repo }; if ($LASTEXITCODE -ne 0) { throw 'Git clone/pull 실패: 저장소 권한을 확인하세요.' }; Set-Location -LiteralPath $repo; npm.cmd ci; if ($LASTEXITCODE -ne 0) { throw 'npm ci 실패' }; npm.cmd run dist:win; if ($LASTEXITCODE -ne 0) { throw '빌드 실패' }; $v = [regex]::Match((Get-Content -Raw -LiteralPath 'native\Cargo.toml'), '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value; Start-Process -FilePath (Join-Path $repo "release\EveryBackup-Rust-Setup-$v-x64.exe")
 ```
 
+### 수동 업데이트
+
+이미 설치한 PC도 위 설치 명령을 다시 실행하면 최신 버전으로 덮어 설치된다. 또는 [최신 릴리스](https://github.com/Hogrima/EveryBackup/releases/latest)의 Assets에서 `EveryBackup-Rust-Setup-<버전>-x64.exe`를 받아 실행한다. 먼저 트레이 메뉴의 "종료 (예약 중지)"로 앱을 끈다. 제거할 필요는 없으며 작업 설정·실행 기록·백업 파일은 유지된다.
+
+## 제외 설정과 업데이트
+
+- **제외할 파일·폴더**: 작업 편집 › 2단계(어디에). 폴더·파일을 골라 제외하거나(`C:\자료\임시`), 폴더 이름(`node_modules\`, 모든 깊이), 파일 이름 패턴(`*.tmp`)으로 제외한다. 제외 항목을 바꾸면 다음 백업은 Full로 시작하며 이전 백업은 그대로 남는다.
+- **업데이트**: 환경설정 › 업데이트. 하루 한 번 새 버전을 확인해 알린다(기본 켜짐). "지금 업데이트"는 설치 파일을 받아 SHA-256을 확인한 뒤 앱을 다시 시작한다. "자동 업데이트"(기본 꺼짐)는 창이 트레이에 숨겨져 있고 실행·대기 중인 백업이 없을 때만 설치한다. 설치형에서만 동작한다.
+
 ## 실행 파일
 
 - Rust 실행 파일: `target/release/everybackup-native.exe`
-- 배포용 독립 EXE: `release/EveryBackup-Rust-2.0.1-x64.exe`
-- 별도 설치 파일: `release/EveryBackup-Rust-Setup-2.0.1-x64.exe`
+- 배포용 독립 EXE: `release/EveryBackup-Rust-2.1.0-x64.exe`
+- 별도 설치 파일: `release/EveryBackup-Rust-Setup-2.1.0-x64.exe`
 - 설치 파일은 서명되지 않았으며 실제 설치/제거/재로그인은 전용 VM 검증 대상이다.
 - 압축은 별도 설치한 7-Zip의 `7z.exe`를 사용한다.
 

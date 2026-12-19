@@ -277,16 +277,6 @@ fn regex_match(pattern: &str, path: &str) -> Result<bool> {
     })
 }
 fn included(t: &Task, relative: &str, size: u64, ms: f64) -> Result<bool> {
-    for pattern in &t.excludes {
-        if glob_match(pattern, Path::new(relative))?
-            || glob_match(
-                pattern,
-                Path::new(Path::new(relative).file_name().unwrap_or_default()),
-            )?
-        {
-            return Ok(false);
-        }
-    }
     let mut any = false;
     let mut hit = false;
     for rule in &t.filters {
@@ -336,6 +326,8 @@ struct Scan<'a> {
     content_checked: HashSet<String>,
     cache: &'a HashCache<'a>,
     skip_errors: bool,
+    /// Exclusions compiled for the source being walked.
+    rules: crate::exclude::Rules,
 }
 impl Scan<'_> {
     fn problem(&mut self, key: &str, path: &Path, e: anyhow::Error) -> Result<()> {
@@ -358,12 +350,16 @@ fn walk(
     progress: &dyn Fn(String),
 ) -> Result<()> {
     checked(c)?;
-    plain(p)?;
     let rel = if root.is_file() {
         p.file_name().unwrap().to_string_lossy().into_owned()
     } else {
         p.strip_prefix(root)?.to_string_lossy().replace('\\', "/")
     };
+    // Before `plain`: an excluded junction or unreadable folder must not stop the backup.
+    if scan.rules.matches(&rel, p) {
+        return Ok(());
+    }
+    plain(p)?;
     let k = if rel.is_empty() {
         ns.into()
     } else {
@@ -375,11 +371,6 @@ fn walk(
         Err(e) => return Err(e.into()),
     };
     if meta.is_dir() {
-        for ex in &t.excludes {
-            if glob_match(ex, Path::new(&rel))? {
-                return Ok(());
-            }
-        }
         let items = match fs::read_dir(p) {
             Ok(items) => items,
             Err(e) if p != root => return scan.problem(&k, p, e.into()),
@@ -972,8 +963,10 @@ pub fn backup_with(
             content_checked: HashSet::new(),
             cache: &cache,
             skip_errors: t.file_errors != "fail",
+            rules: crate::exclude::Rules::new(&[], Path::new(""), Path::new(""))?,
         };
         for (n, source) in roots.iter().enumerate() {
+            scan.rules = crate::exclude::Rules::new(&t.excludes, Path::new(&t.sources[n]), source)?;
             walk(
                 t,
                 source,

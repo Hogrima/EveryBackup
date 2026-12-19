@@ -40,6 +40,13 @@ impl App {
                     add(1, format!("지금 찾을 수 없는 원본: {s}"), false);
                 }
             }
+            for entry in self.excludes.lines().filter(|s| !s.trim().is_empty()) {
+                if let Some((blocking, text)) =
+                    everybackup_native::exclude::problem(entry, &sources)
+                {
+                    add(1, text, blocking);
+                }
+            }
             if self.editor.destination.trim().is_empty() {
                 add(1, "백업 저장 루트를 지정하세요.".into(), true);
             } else if !std::path::Path::new(self.editor.destination.trim()).is_dir() {
@@ -477,6 +484,8 @@ impl App {
             });
         });
         ui.add_space(8.);
+        card(ui, |ui| self.edit_excludes(ui));
+        ui.add_space(8.);
         card(ui, |ui| {
             heading(
                 ui,
@@ -524,6 +533,130 @@ impl App {
         });
         ui.add_space(8.);
         card(ui, |ui| self.edit_password(ui));
+    }
+    fn add_exclude(&mut self, entry: &str) {
+        let entry = entry.trim();
+        let same = |line: &str| line.trim().eq_ignore_ascii_case(entry);
+        if entry.is_empty() || self.excludes.lines().any(same) {
+            return;
+        }
+        if !self.excludes.is_empty() && !self.excludes.ends_with('\n') {
+            self.excludes.push('\n');
+        }
+        self.excludes.push_str(entry);
+    }
+    fn edit_excludes(&mut self, ui: &mut egui::Ui) {
+        heading(
+            ui,
+            "제외할 파일 · 폴더",
+            "여기 적은 항목은 백업하지 않습니다. 원본 파일은 그대로 둡니다.",
+        );
+        // Start the pickers inside the first source: only paths below a source matter.
+        let first = self.sources.lines().map(str::trim).find(|s| !s.is_empty());
+        let start = first.map(PathBuf::from).filter(|p| p.is_dir());
+        let dialog = || match &start {
+            Some(p) => rfd::FileDialog::new().set_directory(p),
+            None => rfd::FileDialog::new(),
+        };
+        ui.horizontal_wrapped(|ui| {
+            if ui.add(secondary("+ 제외 폴더 선택")).clicked() {
+                for p in dialog().pick_folders().unwrap_or_default() {
+                    self.add_exclude(&p.to_string_lossy());
+                }
+            }
+            if ui.add(secondary("+ 제외 파일 선택")).clicked() {
+                for p in dialog().pick_files().unwrap_or_default() {
+                    self.add_exclude(&p.to_string_lossy());
+                }
+            }
+        });
+        ui.add_space(6.);
+        ui.label(egui::RichText::new("이름으로 제외").strong());
+        ui.horizontal_wrapped(|ui| {
+            ui.radio_value(&mut self.exclude_folder, false, "파일 이름");
+            ui.radio_value(&mut self.exclude_folder, true, "폴더 이름");
+            let hint = if self.exclude_folder {
+                "예: node_modules, 임시*"
+            } else {
+                "예: *.tmp, ~$*"
+            };
+            let r = ui.add(
+                egui::TextEdit::singleline(&mut self.exclude_input)
+                    .desired_width(220.)
+                    .margin(egui::vec2(10., 7.))
+                    .hint_text(hint),
+            );
+            let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if ui.add(secondary("추가")).clicked() || enter {
+                let mut entry = self.exclude_input.trim().to_string();
+                if self.exclude_folder && !entry.is_empty() && !entry.ends_with(['\\', '/']) {
+                    entry.push('\\');
+                }
+                self.add_exclude(&entry);
+                self.exclude_input.clear();
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label(egui::RichText::new("자주 쓰는 항목").size(12.).color(MUTED));
+            for (label, entries) in [
+                ("임시 파일", &["*.tmp", "*.temp", "~$*"][..]),
+                ("Access 잠금 파일", &["*.laccdb", "*.ldb"][..]),
+                ("Thumbs.db 등", &["Thumbs.db", "desktop.ini"][..]),
+                ("node_modules", &["node_modules\\"][..]),
+            ] {
+                if ui
+                    .small_button(label)
+                    .on_hover_text(entries.join(", "))
+                    .clicked()
+                {
+                    for e in entries {
+                        self.add_exclude(e);
+                    }
+                }
+            }
+        });
+        let entries: Vec<String> = self
+            .excludes
+            .lines()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+        ui.add_space(4.);
+        if entries.is_empty() {
+            ui.label(egui::RichText::new("제외 항목 없음").size(12.).color(MUTED));
+        }
+        let mut remove = None;
+        for (i, entry) in entries.iter().enumerate() {
+            ui.separator();
+            ui.horizontal(|ui| {
+                if ui.small_button("삭제").clicked() {
+                    remove = Some(i);
+                }
+                ui.label(
+                    egui::RichText::new(everybackup_native::exclude::describe(entry))
+                        .size(12.)
+                        .color(MUTED),
+                );
+                ui.add(egui::Label::new(entry).truncate())
+                    .on_hover_text(entry);
+            });
+        }
+        if let Some(i) = remove {
+            let mut left = entries.clone();
+            left.remove(i);
+            self.excludes = left.join("\n");
+        }
+        if self
+            .tasks
+            .iter()
+            .any(|t| t.id == self.editor.id && t.excludes != entries)
+        {
+            ui.label(
+                egui::RichText::new("제외 항목을 바꾸면 다음 백업은 Full로 새로 시작합니다. 이전 백업에 든 파일은 지워지지 않습니다.")
+                    .size(12.)
+                    .color(egui::Color32::from_rgb(170, 110, 30)),
+            );
+        }
     }
     fn step_when(&mut self, ui: &mut egui::Ui) {
         card(ui, |ui| {
@@ -604,7 +737,11 @@ impl App {
         });
         ui.add_space(8.);
         card(ui, |ui| {
-            heading(ui, "파일 필터", "필요한 파일만 포함하거나 제외하세요.");
+            heading(
+                ui,
+                "파일 필터",
+                "정규식·크기·날짜로 더 세밀하게 고릅니다. 폴더와 파일 제외는 2단계에서 설정하세요.",
+            );
             self.edit_filters(ui);
         });
         ui.add_space(8.);

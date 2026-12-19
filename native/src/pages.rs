@@ -302,6 +302,7 @@ impl App {
                 setting(ui,"작업 결과 알림","백업과 복원 결과를 Windows 알림으로 알려줍니다.",&mut self.settings.notifications);
                 if ui.add(crate::design::secondary("자동 실행 실제 등록 상태 확인")).clicked(){self.message=crate::ui::startup_status().unwrap_or_else(|e|e.to_string());}
             });ui.add_space(8.);
+            self.update_settings(ui);ui.add_space(8.);
             card(ui,|ui|{
                 heading(ui,"압축 도구","ZIP / 7z 백업에 사용할 7-Zip 실행 파일을 선택하세요.");field(ui,"7-Zip 경로",&mut self.settings.seven_zip_path,"C:\\Program Files\\7-Zip\\7z.exe");
                 if ui.add(crate::design::secondary("7z.exe 찾아보기")).clicked(){if let Some(p)=rfd::FileDialog::new().pick_file(){self.settings.seven_zip_path=p.to_string_lossy().into();}}

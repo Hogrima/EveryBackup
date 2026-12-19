@@ -4,6 +4,7 @@ use everybackup_native::{
     model::*,
     naming,
     store::{RunQuery, Store},
+    update,
 };
 use serde_json::{json, Value};
 use std::{collections::HashMap, path::PathBuf, time::Duration};
@@ -16,6 +17,7 @@ mod editor;
 mod pages;
 mod shell;
 mod ui;
+mod updates;
 use std::sync::atomic::Ordering;
 
 struct App {
@@ -82,6 +84,13 @@ struct App {
     pending_page: Option<usize>,
     /// (ok, warnings, problems) in the last 24 hours.
     outcomes: (u64, u64, u64),
+    /// "Add exclusion" row in the editor.
+    exclude_input: String,
+    exclude_folder: bool,
+    updater: update::Updater,
+    /// Unsaved editor changes, read by the updater thread.
+    dirty: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    update_dismissed: String,
     #[cfg(feature = "ui-audit")]
     audit: Option<audit::Audit>,
 }
@@ -160,6 +169,11 @@ impl App {
             editor_original: String::new(),
             pending_page: None,
             outcomes: (0, 0, 0),
+            exclude_input: String::new(),
+            exclude_folder: false,
+            updater: Default::default(),
+            dirty: Default::default(),
+            update_dismissed: String::new(),
             #[cfg(feature = "ui-audit")]
             audit: audit::Audit::new(&store.root),
             store,
@@ -313,6 +327,7 @@ impl App {
         self.password.clear();
         self.password_confirm.clear();
         self.content_check = t.content_check.join("\n");
+        self.exclude_input.clear();
         self.editor = t;
         self.page = 1;
         self.editor_tab = 0;
@@ -334,6 +349,7 @@ impl App {
 }
 impl Drop for App {
     fn drop(&mut self) {
+        self.updater.stop();
         self.runtime.shutdown();
     }
 }
@@ -405,10 +421,11 @@ impl eframe::App for App {
                 }
             }
             #[cfg(windows)]
-            if self.settings.start_minimized
+            if (self.settings.start_minimized || std::env::args().any(|a| a == update::TRAY_FLAG))
                 && self.desktop.is_some()
                 && !std::env::args().any(|a| a == "--smoke" || a == "--ui-audit")
             {
+                self.controls.hidden.store(true, Ordering::SeqCst);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
             }
         }
@@ -429,6 +446,7 @@ impl eframe::App for App {
         if reload {
             self.refresh();
         }
+        self.dirty.store(self.editor_dirty(), Ordering::SeqCst);
         let status = self.runtime.snapshot();
         if status.completed != self.seen_completed {
             self.seen_completed = status.completed;
@@ -466,6 +484,7 @@ impl eframe::App for App {
         {
             #[cfg(windows)]
             if self.settings.close_to_tray && self.desktop.is_some() {
+                self.controls.hidden.store(true, Ordering::SeqCst);
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
             } else if self.runtime.is_busy() {
@@ -584,12 +603,19 @@ fn run() -> anyhow::Result<()> {
                     app.message = format!("트레이 비활성: {e}. 창을 닫으면 예약도 종료됩니다.")
                 }
             }
+            app.start_updater(&cc.egui_ctx);
             Ok(Box::new(app))
         }),
     )
     .map_err(|e| anyhow::anyhow!("화면 시작 실패: {e}"))
 }
 fn main() {
+    let args: Vec<_> = std::env::args_os().collect();
+    if args.len() == 3 && args[1] == update::HELPER_FLAG {
+        // The result is shown by the app that the helper starts again.
+        let ok = update::apply(std::path::Path::new(&args[2])).is_ok_and(|o| o.ok);
+        std::process::exit(if ok { 0 } else { 1 });
+    }
     if let Err(e) = run() {
         #[cfg(windows)]
         unsafe {
