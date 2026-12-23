@@ -9,6 +9,8 @@ InstallDir "$LOCALAPPDATA\Programs\EveryBackupRust"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 !define MUI_ABORTWARNING
+!define MUI_ICON "${__FILEDIR__}\..\resources\icon.ico"
+!define MUI_UNICON "${__FILEDIR__}\..\resources\icon.ico"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -22,12 +24,15 @@ Section "에브리백업 Rust"
  SetOutPath "$INSTDIR"
  File /oname=EveryBackup.exe "${__FILEDIR__}\..\target\release\everybackup-native.exe"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
- CreateShortcut "$DESKTOP\에브리백업 Rust.lnk" "$INSTDIR\EveryBackup.exe"
+ CreateShortcut "$DESKTOP\에브리백업 Rust.lnk" "$INSTDIR\EveryBackup.exe" "" "$INSTDIR\EveryBackup.exe" 0
  CreateDirectory "$SMPROGRAMS\에브리백업 Rust"
- CreateShortcut "$SMPROGRAMS\에브리백업 Rust\에브리백업.lnk" "$INSTDIR\EveryBackup.exe"
+ CreateShortcut "$SMPROGRAMS\에브리백업 Rust\에브리백업.lnk" "$INSTDIR\EveryBackup.exe" "" "$INSTDIR\EveryBackup.exe" 0
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\EveryBackupRust" "DisplayName" "에브리백업 Rust"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\EveryBackupRust" "UninstallString" '"$INSTDIR\Uninstall.exe"'
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\EveryBackupRust" "DisplayVersion" "${VERSION}"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\EveryBackupRust" "DisplayIcon" "$INSTDIR\EveryBackup.exe,0"
+ ; SHCNE_ASSOCCHANGED: Explorer drops the cached blank icon of an earlier version.
+ System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd
 Section "Uninstall"
  SetShellVarContext current

@@ -199,7 +199,6 @@ pub enum Icon {
     Archive,
     Search,
     Settings,
-    Shield,
     Clock,
 }
 pub fn icon(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
@@ -267,21 +266,6 @@ pub fn icon(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
                     stroke,
                 );
             }
-        }
-        Icon::Shield => {
-            p.add(Shape::closed_line(
-                vec![
-                    at(0.5, 0.),
-                    at(0.94, 0.2),
-                    at(0.87, 0.68),
-                    at(0.5, 1.),
-                    at(0.13, 0.68),
-                    at(0.06, 0.2),
-                ],
-                stroke,
-            ));
-            p.line_segment([at(0.28, 0.49), at(0.45, 0.65)], stroke);
-            p.line_segment([at(0.45, 0.65), at(0.74, 0.34)], stroke);
         }
         Icon::Clock => {
             p.circle_stroke(r.center(), s.x * 0.45, stroke);

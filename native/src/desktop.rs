@@ -12,6 +12,8 @@ pub struct Controls {
     pub hides: Arc<AtomicUsize>,
     /// The main window is hidden in the tray.
     pub hidden: Arc<AtomicBool>,
+    /// The tray icon exists, so a hidden window can be opened again.
+    pub tray: Arc<AtomicBool>,
 }
 #[cfg(windows)]
 mod windows {
@@ -30,6 +32,8 @@ mod windows {
     };
     const CALLBACK: u32 = WM_APP + 41;
     const NOTICE: u32 = WM_APP + 42;
+    /// Timer that adds the tray icon again until the taskbar accepts it.
+    const RETRY: usize = 2;
     const NIN_KEYSELECT: u32 = NIN_SELECT | 1;
     struct State {
         ctx: egui::Context,
@@ -80,18 +84,50 @@ mod windows {
         data.uID = 1;
         data
     }
+    /// The icon embedded by build.rs, in the exact size so Windows does not rescale it.
+    unsafe fn app_icon(size: SYSTEM_METRICS_INDEX) -> HICON {
+        let pixels = GetSystemMetrics(size);
+        let icon = LoadImageW(
+            GetModuleHandleW(ptr::null()),
+            1 as *const u16,
+            IMAGE_ICON,
+            pixels,
+            pixels,
+            0, // Not LR_SHARED: that would return the first size loaded for every size.
+        );
+        if icon.is_null() {
+            LoadIconW(ptr::null_mut(), IDI_APPLICATION)
+        } else {
+            icon
+        }
+    }
     unsafe fn add(hwnd: HWND) -> bool {
         let mut data = icon(hwnd);
         data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
         data.uCallbackMessage = CALLBACK;
-        data.hIcon = LoadIconW(ptr::null_mut(), IDI_APPLICATION);
+        data.hIcon = app_icon(SM_CXSMICON);
         fill(&mut data.szTip, "에브리백업 · 예약 백업 실행 중");
-        if Shell_NotifyIconW(NIM_ADD, &data) == 0 {
+        // Explorer may time out although the icon was added; NIM_MODIFY tells.
+        let added =
+            Shell_NotifyIconW(NIM_ADD, &data) != 0 || Shell_NotifyIconW(NIM_MODIFY, &data) != 0;
+        DestroyIcon(data.hIcon);
+        if !added {
             return false;
         }
         data.Anonymous.uVersion = NOTIFYICON_VERSION_4;
         Shell_NotifyIconW(NIM_SETVERSION, &data);
         true
+    }
+    /// Adds the tray icon now, or keeps trying: right after sign-in the taskbar may not be ready.
+    unsafe fn ensure(hwnd: HWND, state: &State) {
+        let added = add(hwnd);
+        state.controls.tray.store(added, Ordering::SeqCst);
+        if added {
+            KillTimer(hwnd, RETRY);
+            state.ctx.request_repaint();
+        } else {
+            SetTimer(hwnd, RETRY, 2000, None);
+        }
     }
     fn show(state: &State) {
         state.controls.opens.fetch_add(1, Ordering::SeqCst);
@@ -121,7 +157,7 @@ mod windows {
         }
         let state = &*state;
         if msg == state.taskbar {
-            add(hwnd);
+            ensure(hwnd, state);
             return 0;
         }
         match msg {
@@ -194,6 +230,10 @@ mod windows {
                 }
                 0
             }
+            WM_TIMER if w == RETRY => {
+                ensure(hwnd, state);
+                0
+            }
             WM_TIMER => {
                 KillTimer(hwnd, 1);
                 show(state);
@@ -227,6 +267,16 @@ mod windows {
         pub fn new(ctx: egui::Context, data: &std::path::Path, main_window: usize) -> Result<Self> {
             if main_window == 0 {
                 bail!("Windows 창 핸들을 사용할 수 없습니다.")
+            }
+            unsafe {
+                for (kind, size) in [(ICON_BIG, SM_CXICON), (ICON_SMALL, SM_CXSMICON)] {
+                    SendMessageW(
+                        main_window as HWND,
+                        WM_SETICON,
+                        kind as usize,
+                        app_icon(size) as isize,
+                    );
+                }
             }
             let class = class_name(data);
             let controls = Controls::default();
@@ -269,12 +319,7 @@ mod windows {
                     UnregisterClassW(class.as_ptr(), instance);
                     return;
                 }
-                if !add(hwnd) {
-                    DestroyWindow(hwnd);
-                    let _ = ready_tx.send(Err("Windows 알림 영역을 사용할 수 없습니다."));
-                    UnregisterClassW(class.as_ptr(), instance);
-                    return;
-                }
+                ensure(hwnd, &state);
                 let _ = ready_tx.send(Ok(hwnd as usize));
                 let mut msg: MSG = zeroed();
                 while GetMessageW(&mut msg, ptr::null_mut(), 0, 0) > 0 {

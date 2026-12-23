@@ -1,6 +1,21 @@
 use super::*;
 use design::*;
 impl App {
+    fn logo(&mut self, ctx: &egui::Context) -> egui::TextureHandle {
+        self.logo
+            .get_or_insert_with(|| {
+                let png = include_bytes!("../../resources/icon.png");
+                let data = eframe::icon_data::from_png_bytes(png).expect("embedded icon");
+                let size = [data.width as usize, data.height as usize];
+                ctx.load_texture(
+                    "logo",
+                    egui::ColorImage::from_rgba_unmultiplied(size, &data.rgba),
+                    egui::TextureOptions::LINEAR
+                        .with_mipmap_mode(Some(egui::TextureFilter::Linear)),
+                )
+            })
+            .clone()
+    }
     pub(super) fn shell(&mut self, ctx: &egui::Context) {
         let compact = ctx.screen_rect().width() < 980. || ctx.screen_rect().height() < 550.;
         let padding = if compact { 16 } else { 26 };
@@ -16,13 +31,8 @@ impl App {
                 ui.horizontal(|ui| {
                     let (rect, _) =
                         ui.allocate_exact_size(egui::vec2(38., 40.), egui::Sense::hover());
-                    ui.painter().rect_filled(rect, 10, ACCENT);
-                    icon(
-                        ui.painter(),
-                        rect.shrink(7.),
-                        Icon::Shield,
-                        egui::Color32::WHITE,
-                    );
+                    let logo = egui::Rect::from_center_size(rect.center(), egui::vec2(42., 42.));
+                    egui::Image::new(&self.logo(ctx)).paint_at(ui, logo);
                     if !compact {
                         ui.vertical(|ui| {
                             ui.label(design::title("에브리백업", 19.).color(egui::Color32::WHITE));

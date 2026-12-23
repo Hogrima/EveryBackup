@@ -42,6 +42,8 @@ struct App {
     smoke_frames: u32,
     #[cfg(windows)]
     desktop: Option<desktop::Desktop>,
+    logo: Option<egui::TextureHandle>,
+    hide_when_ready: bool,
     controls: desktop::Controls,
     first_frame: bool,
     history_page: usize,
@@ -135,6 +137,8 @@ impl App {
             smoke_frames: 0,
             #[cfg(windows)]
             desktop: None,
+            logo: None,
+            hide_when_ready: false,
             controls: desktop::Controls::default(),
             first_frame: true,
             history_page: 0,
@@ -425,8 +429,17 @@ impl eframe::App for App {
                 && self.desktop.is_some()
                 && !std::env::args().any(|a| a == "--smoke" || a == "--ui-audit")
             {
+                self.hide_when_ready = true;
+            }
+        }
+        // Without a tray icon there would be no way to open the hidden window again.
+        if self.hide_when_ready {
+            if self.controls.tray.load(Ordering::SeqCst) {
+                self.hide_when_ready = false;
                 self.controls.hidden.store(true, Ordering::SeqCst);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            } else if ctx.input(|i| i.pointer.any_pressed()) {
+                self.hide_when_ready = false;
             }
         }
         // Keyboard shortcuts: Ctrl+S save (editor), Ctrl+N new task, F5 refresh.
@@ -470,7 +483,7 @@ impl eframe::App for App {
                 }
             }
             if self.smoke_frames == 40 {
-                let report = json!({"version":env!("CARGO_PKG_VERSION"),"frames":40,"runtime":"Rust eframe / background controller","profile":self.store.root,"trayOpenCommands":self.controls.opens.load(Ordering::SeqCst),"trayHideCommands":self.controls.hides.load(Ordering::SeqCst)});
+                let report = json!({"version":env!("CARGO_PKG_VERSION"),"frames":40,"runtime":"Rust eframe / background controller","profile":self.store.root,"trayOpenCommands":self.controls.opens.load(Ordering::SeqCst),"trayIcon":self.controls.tray.load(Ordering::SeqCst),"trayHideCommands":self.controls.hides.load(Ordering::SeqCst)});
                 let _ = std::fs::write(
                     self.store.root.join("gui-smoke.json"),
                     serde_json::to_vec_pretty(&report).unwrap(),
@@ -483,7 +496,7 @@ impl eframe::App for App {
             && !std::env::args().any(|a| a == "--smoke")
         {
             #[cfg(windows)]
-            if self.settings.close_to_tray && self.desktop.is_some() {
+            if self.settings.close_to_tray && self.controls.tray.load(Ordering::SeqCst) {
                 self.controls.hidden.store(true, Ordering::SeqCst);
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
@@ -550,6 +563,8 @@ fn run() -> anyhow::Result<()> {
     let desktop_data = data.clone();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            // Empty: keeps eframe's own logo off; desktop.rs sets the embedded icon.
+            .with_icon(egui::IconData::default())
             .with_inner_size([1120., 780.])
             .with_min_inner_size([600., 360.])
             .with_clamp_size_to_monitor_size(true),
