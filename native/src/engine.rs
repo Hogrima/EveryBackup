@@ -1,4 +1,8 @@
-use crate::{model::*, naming::*};
+use crate::{
+    locate::{self, gone},
+    model::*,
+    naming::*,
+};
 use anyhow::{bail, Context, Result};
 use sha2::{Digest, Sha256};
 use std::{
@@ -192,7 +196,40 @@ fn validate(m: &Manifest) -> Result<()> {
     }
     Ok(())
 }
-pub fn chain(id: &str, runs: &[Run]) -> Result<Vec<(Manifest, PathBuf)>> {
+/// Ends the messages about paths the user has to correct; the dashboard offers the button.
+pub const FIX_PATHS: &str = "작업 편집 2단계에서 다시 지정하세요.";
+type Chain = Vec<(Manifest, PathBuf)>;
+/// The sets needed to restore `id`, oldest first, with their current data location.
+pub fn chain(id: &str, runs: &[Run]) -> Result<Chain> {
+    match find_chain(id, runs)? {
+        Ok(chain) => Ok(chain),
+        Err(missing) => bail!(
+            "백업 세트를 찾을 수 없습니다: {}. 백업 폴더를 옮겼다면 복원 화면의 '옮긴 백업 찾기'로 새 위치를 지정하세요.",
+            missing.display()
+        ),
+    }
+}
+/// One set with its current data location, or the path that no longer exists.
+pub fn find_set(r: &Run) -> Result<std::result::Result<(Manifest, PathBuf), PathBuf>> {
+    let p = PathBuf::from(r.manifest_path.as_ref().context("매니페스트 경로 없음")?);
+    if gone(&p)? {
+        return Ok(Err(p));
+    }
+    let mut m = load(&p)?;
+    if m.run_id != r.id || m.task_id != r.task_id {
+        bail!("백업 ID 불일치")
+    }
+    if let Some(payload) = locate::payload(r, &m, &p) {
+        if gone(&payload)? {
+            return Ok(Err(payload));
+        }
+        m.payload_path = Some(payload.to_string_lossy().into());
+    }
+    Ok(Ok((m, p)))
+}
+/// Inner Err = a manifest or its data is no longer at that path. Damaged or inconsistent
+/// sets are an outer error.
+pub fn find_chain(id: &str, runs: &[Run]) -> Result<std::result::Result<Chain, PathBuf>> {
     let mut seen = HashSet::new();
     let mut current = id.to_string();
     let mut out: Vec<(Manifest, PathBuf)> = vec![];
@@ -204,11 +241,10 @@ pub fn chain(id: &str, runs: &[Run]) -> Result<Vec<(Manifest, PathBuf)>> {
             .iter()
             .find(|r| r.id == current)
             .context("부모 이력이 없습니다.")?;
-        let p = PathBuf::from(r.manifest_path.as_ref().context("매니페스트 경로 없음")?);
-        let m = load(&p)?;
-        if m.run_id != r.id || m.task_id != r.task_id {
-            bail!("백업 ID 불일치")
-        }
+        let (m, p) = match find_set(r)? {
+            Ok(set) => set,
+            Err(missing) => return Ok(Err(missing)),
+        };
         if let Some((target, _)) = out.first() {
             if target.task_id != m.task_id
                 || target.base_full_id != m.base_full_id
@@ -226,7 +262,7 @@ pub fn chain(id: &str, runs: &[Run]) -> Result<Vec<(Manifest, PathBuf)>> {
         current = next.context("부모 ID 누락")?;
     }
     out.reverse();
-    Ok(out)
+    Ok(Ok(out))
 }
 /// Modification times are f64 milliseconds (about 0.25µs precision at current dates).
 /// Compare within 1µs so a JSON round trip never turns an unchanged file into a change.
@@ -848,10 +884,20 @@ pub fn backup_with(
         if let Some(pw) = &password {
             crate::secret::validate(pw, &t.compression.format)?;
         }
+        if gone(Path::new(&t.destination))? {
+            bail!(
+                "저장 폴더를 찾을 수 없습니다: {}. 옮겼거나 이름을 바꿨다면 {FIX_PATHS}",
+                t.destination
+            )
+        }
         let destination = fs::canonicalize(&t.destination)?;
         plain(&destination)?;
+        let owner = t.folder(&destination)?;
         let mut roots: Vec<PathBuf> = vec![];
         for s in &t.sources {
+            if gone(Path::new(s))? {
+                bail!("원본을 찾을 수 없습니다: {s}. 옮겼거나 이름을 바꿨다면 {FIX_PATHS}")
+            }
             plain(Path::new(s))?;
             let source = fs::canonicalize(s)?;
             plain(&source)?;
@@ -885,12 +931,14 @@ pub fn backup_with(
             _ => bail!("지원하지 않는 보관 배치입니다."),
         };
         // Unchanged layout fields keep the v2 fingerprint so existing chains continue.
-        let fingerprint = format!(
-            "{:x}",
-            Sha256::digest(serde_json::to_vec(
-                &serde_json::json!({"layout":2,"sources":t.sources,"destination":t.destination,"storageGroup":t.storage_group,"excludes":t.excludes,"filters":t.filters,"recursive":t.recursive,"compression":t.compression})
-            )?)
-        );
+        let fingerprint_for = |group: &str| -> Result<String> {
+            Ok(format!(
+                "{:x}",
+                Sha256::digest(serde_json::to_vec(
+                    &serde_json::json!({"layout":2,"sources":t.sources,"destination":t.destination,"storageGroup":group,"excludes":t.excludes,"filters":t.filters,"recursive":t.recursive,"compression":t.compression})
+                )?)
+            ))
+        };
         let successes: Vec<_> = history
             .iter()
             .filter(|x| {
@@ -903,18 +951,39 @@ pub fn backup_with(
             .collect();
         let last = successes.last();
         let full = successes.iter().rev().find(|x| x.effective_type == "full");
-        let previous = if t.kind == "full" {
-            None
-        } else {
-            last.map(|x| chain(&x.id, history))
-                .transpose()?
-                .and_then(|x| x.last().map(|v| v.0.clone()))
+        // Only sets in the current folder can be continued. Sets that were stored elsewhere,
+        // or that the user moved away, must never stop a new Full.
+        let here = |r: &Run| {
+            r.manifest_path
+                .as_deref()
+                .and_then(|p| locate::owner(Path::new(p)))
+                .is_some_and(|p| within(p, &owner) && within(&owner, p))
         };
-        let base = if t.kind == "full" {
-            None
+        let (mut previous, mut base) = (None, None);
+        if let (Some(last), Some(full)) = (last, full) {
+            if t.kind != "full" && here(last) && here(full) {
+                match (
+                    find_chain(&last.id, history)?,
+                    find_chain(&full.id, history)?,
+                ) {
+                    (Ok(mut a), Ok(mut b)) => {
+                        previous = a.pop().map(|v| v.0);
+                        base = b.pop().map(|v| v.0);
+                    }
+                    (Err(p), _) | (_, Err(p)) => warnings.push(format!(
+                        "이전 백업 세트를 찾을 수 없어 Full로 새로 시작했습니다 ({})",
+                        p.display()
+                    )),
+                }
+            }
+        }
+        // Until 2.1.1 an empty group meant the task name; the same folder is now written out
+        // in the task, so those chains continue with the fingerprint they started with.
+        let legacy = fingerprint_for("")?;
+        let fingerprint = if base.as_ref().is_some_and(|b| b.fingerprint == legacy) {
+            legacy
         } else {
-            full.map(|x| load(Path::new(x.manifest_path.as_ref().unwrap())))
-                .transpose()?
+            fingerprint_for(&t.storage_group)?
         };
         let since = full
             .and_then(|f| successes.iter().position(|r| r.id == f.id))
@@ -1074,12 +1143,6 @@ pub fn backup_with(
                 .sum::<u64>()
                 .saturating_mul(2),
         )?;
-        let group = safe_component(if t.storage_group.is_empty() {
-            &t.name
-        } else {
-            &t.storage_group
-        })?;
-        let owner = destination.join(group);
         fs::create_dir_all(&owner)?;
         plain(&owner)?;
         let metadata = owner.join(".everybackup");

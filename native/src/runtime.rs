@@ -159,6 +159,8 @@ impl Worker {
                 let mut r = Run::new(&t);
                 store.save_run(&r)?;
                 let result = (|| {
+                    // A problem here is reported by the backup itself with a clearer message.
+                    let _ = crate::locate::before_backup(store, &t);
                     let history = store.task_runs(&t.id)?;
                     let settings = store.settings()?;
                     engine::backup_with(

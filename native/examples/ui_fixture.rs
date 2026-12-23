@@ -51,7 +51,7 @@ fn main() -> Result<()> {
         }
         let task = Task {
             name: name.into(),
-            storage_group: group.into(),
+            storage_group: if enabled { group.into() } else { String::new() },
             sources: vec![source.to_string_lossy().into()],
             destination: destination.to_string_lossy().into(),
             enabled,
@@ -103,7 +103,10 @@ fn main() -> Result<()> {
     if let Some(project) = tasks.iter().find(|t| t.name == "프로젝트 소스") {
         let mut failed = Run::new(project);
         failed.status = "failed".into();
-        failed.message = "저장 공간 부족: 필요 120 MB, 가용 40 MB".into();
+        failed.message = format!(
+            "원본을 찾을 수 없습니다: D:\\업무\\Projects. 옮겼거나 이름을 바꿨다면 {}",
+            engine::FIX_PATHS
+        );
         failed.finished_at = Some(chrono::Utc::now().to_rfc3339());
         store.save_run(&failed)?;
     }

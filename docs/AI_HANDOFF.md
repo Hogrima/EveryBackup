@@ -4,7 +4,7 @@
 
 사용자가 전체 Rust 전환을 요청했다. 활성 코드는 `native/`, 이전 Electron 코드는 보존된 `src/`다. 먼저 [RUST-MIGRATION.md](RUST-MIGRATION.md)와 [FEATURE_MATRIX.md](FEATURE_MATRIX.md)의 Rust 표, `docs/rust`의 실제 결과를 읽는다. 기본 명령은 `npm run check`, `npm run dist:win`, `npm run smoke:native`다. 기존 Electron 작업에만 `legacy:*`를 사용한다.
 
-- 새 이름 규칙과 `storageGroup`, 매니페스트 v2의 `payloadPath`/`sourceRoots`를 유지한다. Cobian 이름 인식은 Cobian 체인 복원을 뜻하지 않는다.
+- 새 이름 규칙과 `storageGroup`(하위 폴더, 빈 값 = 저장 폴더에 바로 저장. DB v4에서 기존 빈 값은 작업명으로 채움), 매니페스트 v2의 `payloadPath`/`sourceRoots`를 유지한다. Cobian 이름 인식은 Cobian 체인 복원을 뜻하지 않는다.
 - Rust 사용자 프로필을 기존 Electron 프로필과 합치거나 가져온 예약을 자동 활성화하지 않는다. 실제 G: 자료에 검증 쓰기를 하지 않는다.
 - UI가 숨겨져도 runtime과 알림은 동작해야 한다. eframe 0.31의 숨겨진 창 복귀에는 `desktop.rs`의 Win32 ShowWindowAsync가 필요하다. repaint 요청만으로 대체하면 GUI smoke가 시간 초과로 실패한다.
 - 설정/작업은 행 단위 저장, UI 이력은 SQLite 50행 페이지다. 기존 전체 이력 재기록으로 되돌리지 않는다.

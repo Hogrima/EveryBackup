@@ -40,6 +40,8 @@ fn short_path(p: &str) -> String {
 /// Actions collected while drawing, applied afterwards (keeps borrows simple).
 enum Act {
     Edit(Task),
+    /// Opens the editor at the source and destination step.
+    Paths(Task),
     Run(Task),
     Full(Task),
     Toggle(Task),
@@ -75,6 +77,10 @@ impl App {
             Act::Full(mut t) => {
                 t.kind = "full".into();
                 self.start(t)
+            }
+            Act::Paths(t) => {
+                self.edit(t);
+                self.editor_tab = 1;
             }
             Act::Toggle(t) => {
                 self.message = self
@@ -208,7 +214,11 @@ impl App {
                             r.message
                         ),
                         vec![
-                            ("기록", Act::History(t.id.clone(), String::new())),
+                            if r.message.contains(everybackup_native::engine::FIX_PATHS) {
+                                ("경로 수정", Act::Paths(t.clone()))
+                            } else {
+                                ("기록", Act::History(t.id.clone(), String::new()))
+                            },
                             ("다시 실행", Act::Run(t.clone())),
                         ],
                     )),
@@ -467,18 +477,12 @@ impl App {
                         .color(INK),
                     );
                     if t.kind != "dummy" {
-                        let group = if t.storage_group.is_empty() {
-                            &t.name
-                        } else {
-                            &t.storage_group
-                        };
                         let source = match t.sources.len() {
                             0 => "원본 없음".to_string(),
                             1 => short_path(&t.sources[0]),
                             n => format!("{} 외 {}개", short_path(&t.sources[0]), n - 1),
                         };
-                        let target =
-                            format!("{}\\{group}", t.destination.trim_end_matches(['\\', '/']));
+                        let target = crate::editor::shown_folder(&t.destination, &t.storage_group);
                         ui.add(
                             egui::Label::new(
                                 egui::RichText::new(format!(

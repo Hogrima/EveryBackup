@@ -25,17 +25,32 @@ impl Store {
         let c = Connection::open(root.join("everybackup.db"))?;
         c.busy_timeout(std::time::Duration::from_secs(5))?;
         let version: i64 = c.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-        // v3: archive password secrets + run index. Older binaries refuse v3 so they cannot
-        // silently drop encryption settings when re-saving a task.
-        if version > 3 {
+        // v3: archive password secrets + run index. v4: an empty storage group means "directly
+        // in the destination". Older binaries refuse newer files, so they cannot silently drop
+        // encryption settings or store sets in another folder.
+        if version > 4 {
             bail!("더 최신 버전의 데이터베이스입니다. 이전 버전으로 열 수 없습니다.");
         }
         c.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,name TEXT NOT NULL,enabled INTEGER NOT NULL,group_name TEXT NOT NULL,backup_type TEXT NOT NULL,json TEXT NOT NULL,updated_at TEXT NOT NULL); CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY,task_id TEXT NOT NULL,status TEXT NOT NULL,started_at TEXT NOT NULL,finished_at TEXT,json TEXT NOT NULL); CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,json TEXT NOT NULL); CREATE TABLE IF NOT EXISTS next_runs(task_id TEXT PRIMARY KEY,next_run_at TEXT); CREATE TABLE IF NOT EXISTS secrets(id TEXT PRIMARY KEY,blob BLOB NOT NULL,created_at TEXT NOT NULL); CREATE INDEX IF NOT EXISTS runs_task_started ON runs(task_id,started_at);")?;
-        c.execute_batch("PRAGMA user_version=3;")?;
+        if version < 4 {
+            Self::keep_folders(&c)?;
+        }
         Ok(Self {
             connection: c,
             root: root.into(),
         })
+    }
+    /// Until v3 an empty storage group meant the task name. Write that folder into the task,
+    /// so existing tasks keep their folder and renaming them no longer changes it.
+    fn keep_folders(c: &Connection) -> Result<()> {
+        c.execute_batch("BEGIN IMMEDIATE")?;
+        let result = c.execute_batch(
+            "UPDATE tasks SET json=json_set(json,'$.storageGroup',trim(name)) WHERE (SELECT user_version FROM pragma_user_version)<4 AND backup_type<>'dummy' AND trim(coalesce(json_extract(json,'$.storageGroup'),''))=''; PRAGMA user_version=4; COMMIT;",
+        );
+        if result.is_err() {
+            let _ = c.execute_batch("ROLLBACK");
+        }
+        Ok(result?)
     }
     pub fn tasks(&self) -> Result<Vec<Task>> {
         self.read("SELECT json FROM tasks ORDER BY name")
@@ -257,6 +272,10 @@ impl Store {
             for t in &tasks {
                 let mut t = t.clone();
                 t.enabled = false;
+                // The Electron version stored sets in a folder with the task name.
+                if t.storage_group.trim().is_empty() && t.kind != "dummy" {
+                    t.storage_group = t.name.trim().into();
+                }
                 self.save_task(&t)?;
             }
             for r in &runs {

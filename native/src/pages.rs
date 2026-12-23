@@ -16,11 +16,27 @@ impl App {
         let Some(r) = self.selected_restore.clone() else {
             return;
         };
-        self.restore_detail = match self
-            .store
-            .runs()
-            .and_then(|runs| everybackup_native::engine::chain(&r.id, &runs))
-        {
+        let chain = || {
+            self.store
+                .runs()
+                .and_then(|runs| everybackup_native::engine::chain(&r.id, &runs))
+        };
+        let mut found = chain();
+        if found.is_err() {
+            // The sets may have been moved to the current destination of the task.
+            let folder = self
+                .tasks
+                .iter()
+                .find(|t| t.id == r.task_id)
+                .map(|t| t.destination.clone());
+            if folder.is_some_and(|f| {
+                everybackup_native::locate::relink(&self.store, Some(&r.task_id), f.as_ref())
+                    .is_ok_and(|n| n > 0)
+            }) {
+                found = chain();
+            }
+        }
+        self.restore_detail = match found {
             Ok(chain) => {
                 let last = &chain.last().unwrap().0;
                 let size: u64 = last.files.iter().map(|f| f.size).sum();
@@ -115,6 +131,24 @@ impl App {
                     self.date_from.clear();
                     self.date_to.clear();
                     changed = true;
+                }
+                if ui
+                    .add(secondary("옮긴 백업 찾기"))
+                    .on_hover_text("백업 폴더를 다른 곳으로 옮겼다면 새 위치를 지정하세요. 그 폴더와 바로 아래 폴더에서 찾으며, 백업 파일은 바꾸지 않습니다.")
+                    .clicked()
+                {
+                    if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                        self.message =
+                            match everybackup_native::locate::relink(&self.store, None, &folder) {
+                                Ok(0) => format!(
+                                    "새로 연결할 백업이 없습니다: {}",
+                                    folder.display()
+                                ),
+                                Ok(n) => format!("옮긴 백업 {n}개를 새 위치에 연결했습니다."),
+                                Err(e) => format!("옮긴 백업 찾기 실패: {e:#}"),
+                            };
+                        changed = true;
+                    }
                 }
             });
         });
@@ -465,6 +499,7 @@ impl App {
             return;
         }
         if preview {
+            let _ = everybackup_native::locate::before_backup(&self.store, &task);
             match everybackup_native::retention::preview(&self.store, &task) {
                 Ok(rows) => self.retention_plan = Some((task.clone(), rows)),
                 Err(e) => self.message = e.to_string(),

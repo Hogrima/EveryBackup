@@ -1,9 +1,9 @@
-use crate::{engine, model::*, naming, store::Store};
+use crate::{engine, model::*, store::Store};
 use anyhow::{bail, Result};
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     fs,
-    path::{Path, PathBuf},
+    path::PathBuf,
 };
 type Planned = (Run, Manifest, PathBuf, PathBuf);
 fn plan(store: &Store, t: &Task) -> Result<(PathBuf, Vec<Planned>)> {
@@ -28,59 +28,82 @@ fn plan(store: &Store, t: &Task) -> Result<(PathBuf, Vec<Planned>)> {
         .as_ref()
         .and_then(|r| r["keepDays"].as_i64())
         .unwrap_or(0);
+    // Sets that were moved away are neither counted as kept nor touched. Each manifest is
+    // read once; only the links between sets are kept in memory.
+    let mut parents: HashMap<String, Option<String>> = HashMap::new();
+    for r in &runs {
+        if let Ok((m, _)) = engine::find_set(r)? {
+            parents.insert(m.run_id, m.parent_id);
+        }
+    }
+    // The set and everything it depends on, or None when one of them is missing.
+    let chain = |id: &str| -> Option<Vec<String>> {
+        let mut out: Vec<String> = vec![];
+        let mut next = Some(id.to_string());
+        while let Some(id) = next {
+            next = parents.get(&id)?.clone();
+            if out.contains(&id) {
+                return None;
+            }
+            out.push(id);
+        }
+        Some(out)
+    };
+    let chains: Vec<_> = runs.iter().map(|r| chain(&r.id)).collect();
     let full: HashSet<_> = runs
         .iter()
+        .zip(&chains)
         .rev()
-        .filter(|r| r.effective_type == "full")
+        .filter(|(r, chain)| r.effective_type == "full" && chain.is_some())
         .take(keep)
-        .map(|r| r.id.clone())
+        .map(|(r, _)| r.id.clone())
         .collect();
     let mut protected = HashSet::new();
-    for r in &runs {
-        let m = engine::load(Path::new(
-            r.manifest_path
-                .as_ref()
-                .ok_or_else(|| anyhow::anyhow!("보관 매니페스트 없음"))?,
-        ))?;
+    let mut since_full = vec![];
+    for (r, chain) in runs.iter().zip(&chains) {
+        if r.effective_type == "full" {
+            since_full.clear();
+        }
+        since_full.push(r.id.clone());
+        let Some(chain) = chain else {
+            // It may come back (reconnected drive or folder): keep all it could depend on.
+            protected.extend(since_full.iter().cloned());
+            continue;
+        };
         let recent = days > 0
             && chrono::DateTime::parse_from_rfc3339(&r.started_at)
                 .is_ok_and(|at| chrono::Utc::now().signed_duration_since(at).num_days() <= days);
-        if r.pinned || full.contains(&r.id) || full.contains(&m.base_full_id) || recent {
-            for (m, _) in engine::chain(&r.id, &all)? {
-                protected.insert(m.run_id);
-            }
+        // The chain ends at its Full.
+        if r.pinned || recent || chain.last().is_some_and(|base| full.contains(base)) {
+            protected.extend(chain.iter().cloned());
         }
     }
-    let root = fs::canonicalize(&t.destination)?.join(naming::safe_component(
-        if t.storage_group.is_empty() {
-            &t.name
-        } else {
-            &t.storage_group
-        },
-    )?);
+    let root = t.folder(&fs::canonicalize(&t.destination)?)?;
     engine::plain(&root)?;
     let mut plan = vec![];
     for r in runs.iter().filter(|r| !protected.contains(&r.id)) {
-        let meta = Path::new(r.manifest_path.as_ref().unwrap());
-        let m = engine::load(meta)?;
+        let Ok((m, meta)) = engine::find_set(r)? else {
+            continue;
+        };
         if !(2..=3).contains(&m.version) {
             continue;
         }
         if m.task_id != t.id || m.run_id != r.id {
             bail!("보관 소유권 불일치")
         }
-        let payload = std::path::PathBuf::from(
+        let payload = PathBuf::from(
             m.payload_path
                 .as_ref()
                 .ok_or_else(|| anyhow::anyhow!("보관 payload 없음"))?,
         );
+        // Sets outside the current folder (earlier destination or folder name) stay as they are.
         if payload.parent() != Some(root.as_path())
             || meta.parent() != Some(root.join(".everybackup").as_path())
         {
-            bail!("설정 저장소 밖의 세트는 정리하지 않습니다.")
+            continue;
         }
         engine::plain(&payload)?;
-        plan.push(((*r).clone(), m, payload, meta.to_path_buf()));
+        plan.push(((*r).clone(), m, payload, meta));
     }
     Ok((root, plan))
 }
@@ -123,6 +146,7 @@ pub fn apply_expected(store: &Store, t: &Task, expected: Option<&[String]>) -> R
             f.sync_all()?;
         }
         fs::rename(&tmp, &meta)?;
+        r.payload_path = None;
         r.storage_state = Some("quarantined".into());
         store.save_run(&r)?;
         count += 1;

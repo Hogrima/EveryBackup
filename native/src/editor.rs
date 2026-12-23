@@ -7,6 +7,19 @@ pub(super) struct Issue {
     pub blocking: bool,
 }
 const STEPS: [&str; 4] = ["무엇을", "어디에", "언제", "고급"];
+/// The folder that receives the sets, as text for the screen.
+pub(super) fn shown_folder(destination: &str, group: &str) -> String {
+    let root = destination.trim().trim_end_matches(['\\', '/']);
+    let root = if root.is_empty() {
+        "<저장 폴더>"
+    } else {
+        root
+    };
+    match group.trim() {
+        "" => root.to_string(),
+        group => format!("{root}\\{group}"),
+    }
+}
 impl App {
     pub(super) fn editor_issues(&self) -> Vec<Issue> {
         let mut out = vec![];
@@ -22,7 +35,7 @@ impl App {
         }
         if !self.editor.storage_group.trim().is_empty() {
             if let Err(e) = naming::safe_component(&self.editor.storage_group) {
-                add(0, format!("저장 그룹: {e}"), true);
+                add(1, format!("하위 폴더: {e}"), true);
             }
         }
         if self.editor.kind != "dummy" {
@@ -48,11 +61,11 @@ impl App {
                 }
             }
             if self.editor.destination.trim().is_empty() {
-                add(1, "백업 저장 루트를 지정하세요.".into(), true);
+                add(1, "백업을 저장할 폴더를 지정하세요.".into(), true);
             } else if !std::path::Path::new(self.editor.destination.trim()).is_dir() {
                 add(
                     1,
-                    "저장 루트에 지금 접근할 수 없습니다. 네트워크 드라이브라면 연결 상태를 확인하세요.".into(),
+                    "저장 폴더에 지금 접근할 수 없습니다. 옮겼다면 새 위치를 지정하고, 네트워크 드라이브라면 연결 상태를 확인하세요.".into(),
                     false,
                 );
             }
@@ -225,11 +238,6 @@ impl App {
                 if self.editor.kind == "dummy" {
                     ui.label("파일 없이 이벤트만 실행합니다.");
                 } else {
-                    let group = if self.editor.storage_group.trim().is_empty() {
-                        self.editor.name.trim()
-                    } else {
-                        self.editor.storage_group.trim()
-                    };
                     let kind = if self.editor.kind == "full" {
                         "full"
                     } else {
@@ -242,15 +250,13 @@ impl App {
                         &self.editor.compression.format,
                     ) {
                         Ok(name) => {
-                            let root = self.editor.destination.trim().trim_end_matches(['\\', '/']);
                             ui.label(
                                 egui::RichText::new(format!(
-                                    "{}\\{group}\\{name}",
-                                    if root.is_empty() {
-                                        "<저장 루트>"
-                                    } else {
-                                        root
-                                    }
+                                    "{}\\{name}",
+                                    shown_folder(
+                                        &self.editor.destination,
+                                        &self.editor.storage_group
+                                    )
                                 ))
                                 .size(14.)
                                 .strong(),
@@ -351,25 +357,13 @@ impl App {
             heading(
                 ui,
                 "무엇을 백업할까요?",
-                "작업 이름과 백업 방식을 정하세요. 이름은 백업 파일명 앞부분이 됩니다.",
+                "작업 이름과 백업 방식을 정하세요. 이름은 백업 파일명 앞부분에만 쓰이고, 폴더는 만들지 않습니다.",
             );
             field(
                 ui,
                 "작업 이름",
                 &mut self.editor.name,
                 "예: 안치관리, 사무국",
-            );
-            ui.add_space(8.);
-            field(
-                ui,
-                "저장 그룹 (폴더 이름)",
-                &mut self.editor.storage_group,
-                "비우면 작업 이름 사용 · 예: 사무국full",
-            );
-            ui.label(
-                egui::RichText::new("저장 루트 아래에 이 이름의 폴더를 만들어 세트를 모읍니다. Full과 증분을 다른 폴더에 두려면 서로 다르게 지정하세요.")
-                    .size(12.)
-                    .color(MUTED),
             );
             ui.add_space(12.);
             ui.label(egui::RichText::new("백업 방식").strong());
@@ -468,7 +462,7 @@ impl App {
                 ui.checkbox(&mut self.editor.recursive, "하위 폴더 포함");
             });
             ui.add_space(14.);
-            ui.label(egui::RichText::new("백업 저장 루트").strong());
+            ui.label(egui::RichText::new("백업 저장 폴더").strong());
             ui.horizontal(|ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut self.editor.destination)
@@ -482,6 +476,18 @@ impl App {
                     }
                 }
             });
+            ui.add_space(10.);
+            field(
+                ui,
+                "하위 폴더 (선택)",
+                &mut self.editor.storage_group,
+                "비우면 위 폴더에 바로 저장 · 예: 사무국full",
+            );
+            ui.label(
+                egui::RichText::new("작업 이름을 바꿔도 저장 위치는 바뀌지 않습니다. 저장 위치를 바꾸면 다음 백업은 Full로 시작하며, 이전 백업을 새 위치로 옮겨 두었으면 자동으로 찾아 연결합니다.")
+                    .size(12.)
+                    .color(MUTED),
+            );
         });
         ui.add_space(8.);
         card(ui, |ui| self.edit_excludes(ui));

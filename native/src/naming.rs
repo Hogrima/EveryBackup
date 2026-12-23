@@ -10,7 +10,7 @@ pub fn safe_component(name: &str) -> Result<String> {
         || name == "."
         || name == ".."
     {
-        bail!("작업명/저장 그룹에 사용할 수 없는 이름입니다.");
+        bail!("작업명/폴더에 사용할 수 없는 이름입니다.");
     }
     let stem = name.split('.').next().unwrap().to_ascii_uppercase();
     if ["CON", "PRN", "AUX", "NUL"].contains(&stem.as_str())

@@ -1,5 +1,6 @@
 pub mod engine;
 pub mod exclude;
+pub mod locate;
 pub mod model;
 pub mod naming;
 pub mod retention;

@@ -24,6 +24,7 @@ pub struct Task {
     pub dummy_message: String,
     pub created_at: String,
     pub updated_at: String,
+    /// Subfolder of the destination for the sets; empty = directly in the destination.
     #[serde(default)]
     pub storage_group: String,
     #[serde(default)]
@@ -78,6 +79,16 @@ pub struct Compression {
     pub format: String,
     pub level: u8,
 }
+impl Task {
+    /// The folder that receives the sets. The task name is never used as a folder.
+    pub fn folder(&self, destination: &std::path::Path) -> anyhow::Result<std::path::PathBuf> {
+        Ok(if self.storage_group.trim().is_empty() {
+            destination.to_path_buf()
+        } else {
+            destination.join(crate::naming::safe_component(&self.storage_group)?)
+        })
+    }
+}
 impl Default for Task {
     fn default() -> Self {
         let at = chrono::Utc::now().to_rfc3339();
@@ -130,6 +141,9 @@ pub struct Run {
     pub message: String,
     #[serde(default)]
     pub manifest_path: Option<String>,
+    /// Set when the user moved the data of this set away from its manifest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub payload_path: Option<String>,
     #[serde(default)]
     pub pinned: bool,
     #[serde(default)]
@@ -152,6 +166,7 @@ impl Run {
             bytes: 0,
             message: String::new(),
             manifest_path: None,
+            payload_path: None,
             pinned: false,
             storage_state: None,
             warnings: 0,
